@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
     Bell, Plus, Eye, Trash2, Clock, RefreshCw,
     ChevronLeft, ChevronRight, MoreHorizontal,
@@ -42,6 +43,7 @@ const formatRecurrence = (alert) => {
 };
 
 export default function EvacuationAlerts() {
+    const queryClient = useQueryClient();
     const [alerts, setAlerts] = useState(alertsCache?.alerts || []);
     const [pagination, setPagination] = useState(alertsCache?.pagination || {});
     const [loading, setLoading] = useState(!alertsCache);
@@ -76,6 +78,9 @@ export default function EvacuationAlerts() {
                 selectedEvent: selectedEvent || '',
             };
             alertsCacheTime = Date.now();
+            if (detailId) {
+                queryClient.invalidateQueries({ queryKey: ['alertDetail', detailId] });
+            }
         } catch (err) {
             console.error(err);
         } finally {
@@ -110,6 +115,10 @@ export default function EvacuationAlerts() {
                 try {
                     await cancelAlert(id);
                     alertsCache = null;
+                    if (String(detailId) === String(id)) {
+                        setDetailId(null);
+                    }
+                    queryClient.removeQueries({ queryKey: ['alertDetail', id] });
                     showAlert('Alert record deleted successfully.', 'Success', 'success');
                     fetchAlerts(pagination.current_page || 1, true);
                 } catch (err) {

@@ -100,14 +100,9 @@ export default function EvacuationDetail() {
         fetchCenter,
     } = useEvacuationDetail();
 
-    // Keep open drawers synced with live query data
-    const activeViewingUnit = viewingUnit
-        ? units.find((u) => String(u.unit_id) === String(viewingUnit.unit_id)) ?? viewingUnit
-        : null;
-
-    const activeViewingHousehold = viewingHousehold
-        ? evacuatedHouseholds.find((r) => String(r.evacuation_id) === String(viewingHousehold.evacuation_id)) ?? viewingHousehold
-        : null;
+    // Drawers are derived directly from live query data inside useCenterUnits / useCenterHouseholds
+    const activeViewingUnit = viewingUnit;
+    const activeViewingHousehold = viewingHousehold;
 
     const hasOpenDrawer = Boolean(activeViewingUnit || activeViewingHousehold);
 

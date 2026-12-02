@@ -21,9 +21,11 @@ import {
 const getEvacuationProgress = (h) => {
     const currentEvac = h.current_evacuation || h.currentEvacuation;
     const latestEvac = h.latest_evacuation || h.latestEvacuation;
-    const isEvacuated = currentEvac && (currentEvac.household_status_id === 2 || currentEvac.household_status_id === "2") && !currentEvac.event?.ended_at && Number(currentEvac.evacuated_count || 0) > 0;
-    const isReturned = (!isEvacuated && latestEvac && (latestEvac.household_status_id === 6 || latestEvac.household_status_id === "6")) ||
-                       (currentEvac && (currentEvac.household_status_id === 6 || currentEvac.household_status_id === "6"));
+    const currentActive = currentEvac && !currentEvac.event?.ended_at ? currentEvac : null;
+    const latestActive = latestEvac && !latestEvac.event?.ended_at ? latestEvac : null;
+    const isEvacuated = currentActive && (currentActive.household_status_id === 2 || currentActive.household_status_id === "2") && Number(currentActive.evacuated_count || 0) > 0;
+    const isReturned = (!isEvacuated && latestActive && (latestActive.household_status_id === 6 || latestActive.household_status_id === "6")) ||
+                       (currentActive && (currentActive.household_status_id === 6 || currentActive.household_status_id === "6"));
 
     const evacuated = isEvacuated ? Number(currentEvac.evacuated_count || 0) : 0;
     const total = Math.max(

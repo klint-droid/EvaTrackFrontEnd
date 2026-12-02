@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
     X, Megaphone, Bell, CheckCircle2, XCircle, Clock,
     RefreshCw, User, Users, Radio, MapPin, AlertTriangle,
@@ -94,20 +95,12 @@ export default function AlertDetailModal({
     canManage = false,
     onCancelRecurring
 }) {
-    const [alert, setAlert] = useState(null);
-    const [loading, setLoading] = useState(true);
-
-    useEffect(() => {
-        if (!notifId) {
-            setAlert(null);
-            return;
-        }
-        setLoading(true);
-        getAlertDetail(notifId)
-            .then(res => setAlert(res))
-            .catch(console.error)
-            .finally(() => setLoading(false));
-    }, [notifId]);
+    const { data: alert = null, isLoading: loading } = useQuery({
+        queryKey: ['alertDetail', notifId],
+        queryFn: () => getAlertDetail(notifId),
+        enabled: Boolean(notifId),
+        staleTime: 0,
+    });
 
     // Close on Escape key
     useEffect(() => {

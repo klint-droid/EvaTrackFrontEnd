@@ -104,7 +104,6 @@ export default function EvacuationModals({
                         setUnitModal(true);
                     }}
                     onDelete={(u) => {
-                        setViewingUnit(null);
                         setDeleteUnitModal(u);
                     }}
                 />
@@ -168,7 +167,7 @@ export default function EvacuationModals({
                         setUnitModal(false);
                         setEditingUnit(null);
                     }}
-                    onSaved={fetchUnits}
+                    onSaved={(savedUnit) => fetchUnits(undefined, savedUnit)}
                 />
             )}
 
@@ -245,29 +244,55 @@ export default function EvacuationModals({
                 )}
             </AlertConfirmModal>
 
-            {/* Delete Unit Confirmation Modal */}
+            {/* Disable / Enable Unit Confirmation Modal */}
             <AlertConfirmModal
                 isOpen={!!deleteUnitModal}
                 onClose={() => setDeleteUnitModal(null)}
                 onConfirm={confirmDeleteUnit}
-                title="Delete Accommodation Unit"
-                subtitle="Permanent unit removal"
+                title={
+                    deleteUnitModal && (deleteUnitModal.status === 'inactive' || deleteUnitModal.deleted_at)
+                        ? 'Enable Accommodation Unit'
+                        : 'Disable Accommodation Unit'
+                }
+                subtitle={
+                    deleteUnitModal && (deleteUnitModal.status === 'inactive' || deleteUnitModal.deleted_at)
+                        ? 'Restore unit for household allocations'
+                        : 'Disable unit for logging purposes'
+                }
                 message={
                     deleteUnitModal ? (
-                        <>
-                            Are you sure you want to delete{' '}
-                            <span className="font-black text-slate-900 dark:text-white">
-                                {deleteUnitModal.name}
-                            </span>
-                            ? This action cannot be undone.
-                        </>
+                        deleteUnitModal.status === 'inactive' || deleteUnitModal.deleted_at ? (
+                            <>
+                                Are you sure you want to enable{' '}
+                                <span className="font-black text-slate-900 dark:text-white">
+                                    {deleteUnitModal.name}
+                                </span>{' '}
+                                so households can be assigned to it again?
+                            </>
+                        ) : (
+                            <>
+                                Are you sure you want to disable{' '}
+                                <span className="font-black text-slate-900 dark:text-white">
+                                    {deleteUnitModal.name}
+                                </span>
+                                ? It will remain visible for historical and logging purposes, but cannot accept new household assignments while disabled.
+                            </>
+                        )
                     ) : (
                         ''
                     )
                 }
-                confirmText="Delete Unit"
+                confirmText={
+                    deleteUnitModal && (deleteUnitModal.status === 'inactive' || deleteUnitModal.deleted_at)
+                        ? 'Enable Unit'
+                        : 'Disable Unit'
+                }
                 cancelText="Cancel"
-                type="danger"
+                type={
+                    deleteUnitModal && (deleteUnitModal.status === 'inactive' || deleteUnitModal.deleted_at)
+                        ? 'success'
+                        : 'warning'
+                }
                 isLoading={isDeletingUnit}
             />
 

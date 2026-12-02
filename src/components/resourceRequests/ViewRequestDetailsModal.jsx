@@ -54,15 +54,15 @@ export default function ViewRequestDetailsModal({
   handleStatusChange,
   handleDelete
 }) {
-  const resolvedStatus = request?.status?.status_key || request?.status || 'pending';
-  const [currentStatus, setCurrentStatus] = useState(resolvedStatus);
-  const [prevReqId, setPrevReqId] = useState(request?.request_id);
+  const serverStatus = request?.status?.status_key || request?.status || 'pending';
+  const [pendingStatus, setPendingStatus] = useState(null);
   const [statusChanging, setStatusChanging] = useState(false);
 
-  if (request && request.request_id !== prevReqId) {
-    setPrevReqId(request.request_id);
-    setCurrentStatus(resolvedStatus);
-  }
+  // Derive active status directly from live request prop; only override while an in-drawer change is in flight
+  const currentStatus =
+    pendingStatus && pendingStatus.requestId === request?.request_id
+      ? pendingStatus.status
+      : serverStatus;
 
   if (!request) return null;
 
@@ -86,10 +86,14 @@ export default function ViewRequestDetailsModal({
   ).toUpperCase();
 
   const onStatusSelect = async (newStatus) => {
-    setCurrentStatus(newStatus);
+    setPendingStatus({ requestId: request.request_id, status: newStatus });
     setStatusChanging(true);
-    if (handleStatusChange) await handleStatusChange(request.request_id, newStatus);
-    setStatusChanging(false);
+    try {
+      if (handleStatusChange) await handleStatusChange(request.request_id, newStatus);
+    } finally {
+      setPendingStatus(null);
+      setStatusChanging(false);
+    }
   };
 
   return (

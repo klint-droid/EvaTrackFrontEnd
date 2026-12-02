@@ -19,6 +19,7 @@ export default function ResourceRequests() {
   const {
     requests,
     centers,
+    resourceTypes,
     activeEvents,
     selectedEventId, setSelectedEventId,
     loading,
@@ -138,9 +139,7 @@ export default function ResourceRequests() {
   const approvedCount = filteredRequests.filter(r => r.status?.status_key === 'approved' || r.status === 'approved').length;
   const rejectedCount = filteredRequests.filter(r => r.status?.status_key === 'rejected' || r.status === 'rejected').length;
 
-  const activeViewingRequest = viewingRequest
-    ? displayedRequests.find((r) => r.request_id === viewingRequest.request_id) || viewingRequest
-    : null;
+  const activeViewingRequest = viewingRequest;
 
   return (
     <div className="flex items-start min-h-[calc(100vh-3.5rem)] font-sans text-left relative">
@@ -413,6 +412,7 @@ export default function ResourceRequests() {
         canChooseCenter={canChooseCenter}
         canUpdateStatus={canUpdateStatus}
         centers={centers}
+        resourceTypes={resourceTypes}
         handleSubmit={handleSubmit}
         saving={saving}
       />

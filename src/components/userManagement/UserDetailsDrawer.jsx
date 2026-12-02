@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   X, User, Phone, Mail, MapPin, Shield, Hash,
   Building2, Edit3, Trash2, CheckCircle2, Loader2, Clock, Sparkles
@@ -44,16 +44,16 @@ export default function UserDetailsDrawer({
   getRoleLabel,
   formatPhone,
 }) {
-  const [localCenterId, setLocalCenterId] = useState("");
-
-  // Keep local select in sync when the user prop changes or when the confirm modal closes
-  useEffect(() => {
-    if (user && !assignConfirmOpen) {
-      setLocalCenterId(String(user.assigned_center_id ?? ""));
-    }
-  }, [user, assignConfirmOpen]);
+  const [pendingCenter, setPendingCenter] = useState(null);
 
   if (!user) return null;
+
+  // Derive select value from live user prop; only show pending pick while confirm dialog is open
+  const serverCenterId = String(user.assigned_center_id ?? "");
+  const localCenterId =
+    assignConfirmOpen && pendingCenter && String(pendingCenter.userId) === String(user.user_id)
+      ? pendingCenter.centerId
+      : serverCenterId;
 
   const displayName =
     user.first_name && user.last_name
@@ -218,7 +218,7 @@ export default function UserDetailsDrawer({
                       onChange={(e) => {
                         const newVal = e.target.value;
                         if (newVal === String(user.assigned_center_id ?? "")) return;
-                        setLocalCenterId(newVal);
+                        setPendingCenter({ userId: user.user_id, centerId: newVal });
                         triggerAssignCenter(user.user_id, newVal);
                       }}
                       className="w-full px-3 py-2 text-xs font-semibold rounded-lg bg-slate-50 dark:bg-[#1e2a3d] border border-slate-200 dark:border-[#263047] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"

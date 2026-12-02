@@ -2,7 +2,7 @@ import React from 'react';
 import { 
   Package, MapPin, Clock, ArrowRight, User, CheckCircle2, 
   AlertTriangle, Droplet, Utensils, HeartPulse, Home, Box,
-  CheckSquare, Tag, ChevronRight, Inbox, Sparkles, Trash2
+  CheckSquare, Tag, ChevronRight, Inbox, Sparkles
 } from 'lucide-react';
 
 const getResourceTheme = (resourceType = '') => {
@@ -97,14 +97,11 @@ export default function JiraListView({
         <div className="col-span-3">
           <span>Evacuation Center</span>
         </div>
-        <div className="col-span-1 text-center">
+        <div className="col-span-2 text-center">
           <span>Status</span>
         </div>
         <div className="col-span-2 text-right">
           <span>Requested</span>
-        </div>
-        <div className="col-span-1 text-right">
-          <span>Actions</span>
         </div>
       </div>
 
@@ -163,8 +160,8 @@ export default function JiraListView({
               </div>
 
               {/* Status Badge */}
-              <div className="col-span-1 flex justify-center">
-                <span className={`px-2.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border ${getStatusClass(statusKey)}`}>
+              <div className="col-span-2 flex justify-center">
+                <span className={`whitespace-nowrap px-2.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border ${getStatusClass(statusKey)}`}>
                   {statusKey.toUpperCase()}
                 </span>
               </div>
@@ -177,23 +174,6 @@ export default function JiraListView({
                 <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0 shadow-xs" title={`Requested by: ${req.requester?.name || 'Officer'}`}>
                   {initials}
                 </div>
-              </div>
-
-              {/* Actions */}
-              <div className="col-span-1 flex items-center justify-end text-right" onClick={(e) => e.stopPropagation()}>
-                {handleDelete && statusKey === 'pending' && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDelete(req.request_id);
-                    }}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                    title="Delete request"
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                )}
               </div>
             </div>
           );

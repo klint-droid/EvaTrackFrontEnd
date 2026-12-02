@@ -1,7 +1,7 @@
 import React from 'react';
 import { 
   Wrench, HeartPulse, Shield, AlertTriangle, FileWarning,
-  MapPin, Clock, Paperclip, ChevronRight, Trash2
+  MapPin, Clock, Paperclip, ChevronRight
 } from 'lucide-react';
 
 const getCategoryIcon = (category = '') => {
@@ -73,10 +73,9 @@ export default function IssuesListView({
         <div className="col-span-2">Key</div>
         <div className="col-span-4">Summary & Category</div>
         <div className="col-span-2">Center</div>
-        <div className="col-span-1">Status</div>
+        <div className="col-span-2">Status</div>
         <div className="col-span-1">Updated</div>
         <div className="col-span-1 text-center">Reporter</div>
-        <div className="col-span-1 text-right">Actions</div>
       </div>
 
       {/* Rows */}
@@ -85,6 +84,7 @@ export default function IssuesListView({
           const statusKey = typeof report.status === 'object' ? report.status?.status_key : report.status || 'open';
           const reporterName = report.reporter?.name || report.reported_by_user?.name || report.reporter?.first_name || 'Officer';
           const initials = (report.reporter?.first_name?.[0] || report.reporter?.name?.[0] || reporterName?.[0] || 'U').toUpperCase();
+          const mediaCount = (report.attachments?.length || report.attachment_urls?.length || (report.attachment_url ? 1 : 0));
 
           const isSelected = viewingReport?.report_id === report.report_id;
 
@@ -116,10 +116,10 @@ export default function IssuesListView({
                     <span className="text-[10px] font-bold text-slate-400 capitalize">
                       {getCategoryLabel(report.category)}
                     </span>
-                    {report.attachment_url && (
+                    {mediaCount > 0 && (
                       <span className="flex items-center gap-0.5 text-[9px] text-slate-400">
                         <Paperclip size={9} />
-                        <span>Attachment</span>
+                        <span>{mediaCount} {mediaCount === 1 ? 'media' : 'media items'}</span>
                       </span>
                     )}
                   </div>
@@ -133,8 +133,8 @@ export default function IssuesListView({
               </div>
 
               {/* Status */}
-              <div className="col-span-1">
-                <span className={`px-2 py-0.5 text-[9px] font-black rounded-md border uppercase tracking-wider ${getStatusClass(statusKey)}`}>
+              <div className="col-span-2">
+                <span className={`inline-block whitespace-nowrap px-2 py-0.5 text-[9px] font-black rounded-md border uppercase tracking-wider ${getStatusClass(statusKey)}`}>
                   {statusKey?.replace('_', ' ')}
                 </span>
               </div>
@@ -152,23 +152,6 @@ export default function IssuesListView({
                 >
                   {initials}
                 </div>
-              </div>
-
-              {/* Actions */}
-              <div className="col-span-1 flex items-center justify-end text-right" onClick={(e) => e.stopPropagation()}>
-                {handleDelete && statusKey === 'open' && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDelete(report.report_id);
-                    }}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                    title="Delete report"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                )}
               </div>
             </div>
           );

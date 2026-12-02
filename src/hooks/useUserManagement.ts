@@ -205,7 +205,19 @@ export const useUserManagement = () => {
       }
       return updatedUser;
     },
-    onSuccess: () => {
+    onSuccess: (updatedUser: any) => {
+      if (updatedUser?.user_id != null) {
+        const normalized = normalizeUser(updatedUser);
+        queryClient.setQueriesData({ queryKey: ['users'] }, (old: any) => {
+          if (!old?.data || !Array.isArray(old.data)) return old;
+          return {
+            ...old,
+            data: old.data.map((u: any) =>
+              String(u.user_id) === String(normalized.user_id) ? { ...u, ...normalized } : u
+            ),
+          };
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ['users'] });
       setEditingUser(null);
       setUpdateConfirmState({ isOpen: false, isLoading: false });
@@ -243,7 +255,14 @@ export const useUserManagement = () => {
     mutationFn: async (id: string | number) => {
       return await deleteUserAPI(String(id));
     },
-    onSuccess: () => {
+    onSuccess: (_res, id) => {
+      queryClient.setQueriesData({ queryKey: ['users'] }, (old: any) => {
+        if (!old?.data || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.filter((u: any) => String(u.user_id) !== String(id)),
+        };
+      });
       queryClient.invalidateQueries({ queryKey: ['users'] });
       setDeleteConfirmState({ isOpen: false, userId: null, isLoading: false });
     },
@@ -275,7 +294,25 @@ export const useUserManagement = () => {
     onSettled: () => {
       setAssigningUserId(null);
     },
-    onSuccess: () => {
+    onSuccess: (res: any, variables: { userId: string | number, centerId: any }) => {
+      const updated = res?.data;
+      const normalizedCenterId =
+        variables.centerId !== "" && variables.centerId !== null && variables.centerId !== undefined
+          ? String(variables.centerId)
+          : null;
+
+      queryClient.setQueriesData({ queryKey: ['users'] }, (old: any) => {
+        if (!old?.data || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.map((u: any) => {
+            if (String(u.user_id) !== String(variables.userId)) return u;
+            return updated
+              ? { ...u, ...normalizeUser(updated) }
+              : { ...u, assigned_center_id: normalizedCenterId };
+          }),
+        };
+      });
       queryClient.invalidateQueries({ queryKey: ['users'] });
       setAssignConfirmState({ isOpen: false, userId: null, centerId: null, isLoading: false });
     },

@@ -147,9 +147,7 @@ export default function CenterIssueReports() {
     }
   };
 
-  const activeViewingReport = viewingReport
-    ? displayedReports.find((r) => r.report_id === viewingReport.report_id) || viewingReport
-    : null;
+  const activeViewingReport = viewingReport;
 
   return (
     <div className="flex items-start min-h-[calc(100vh-3.5rem)] font-sans text-left relative">

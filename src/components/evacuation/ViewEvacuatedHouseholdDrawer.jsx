@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   X, Users, Phone, Home, Calendar, Clock,
   CheckCircle2, Trash2, ArrowRight, MapPin, Loader2
@@ -29,7 +29,7 @@ export default function ViewEvacuatedHouseholdDrawer({
   assignConfirmOpen = false,
   unassignConfirmOpen = false,
 }) {
-  const [localUnitId, setLocalUnitId] = useState('');
+  const [pendingUnit, setPendingUnit] = useState(null);
 
   const alloc =
     record?.unit_allocation ||
@@ -40,13 +40,16 @@ export default function ViewEvacuatedHouseholdDrawer({
   const currentAllocationId = alloc?.allocation_id;
   const currentUnitId = alloc?.unit_id || alloc?.unit?.unit_id || record?.unit?.unit_id || '';
 
-  useEffect(() => {
-    if (record && !assignConfirmOpen && !unassignConfirmOpen) {
-      setLocalUnitId(String(currentUnitId ?? ''));
-    }
-  }, [record, currentUnitId, assignConfirmOpen, unassignConfirmOpen]);
-
   if (!record) return null;
+
+  // Derive select value from live record prop; only show pending pick while confirm dialog is open
+  const serverUnitId = String(currentUnitId ?? '');
+  const localUnitId =
+    (assignConfirmOpen || unassignConfirmOpen) &&
+    pendingUnit &&
+    String(pendingUnit.evacuationId) === String(record.evacuation_id)
+      ? pendingUnit.unitId
+      : serverUnitId;
 
   const household = record.household || {};
   const matchedUnitFromList = units.find(
@@ -219,7 +222,7 @@ export default function ViewEvacuatedHouseholdDrawer({
                     onChange={(e) => {
                       const newVal = e.target.value;
                       if (newVal === String(currentUnitId ?? '')) return;
-                      setLocalUnitId(newVal);
+                      setPendingUnit({ evacuationId: record.evacuation_id, unitId: newVal });
 
                       if (!newVal) {
                         if (currentUnitId && currentAllocationId && onUnassignUnit) {
@@ -244,6 +247,7 @@ export default function ViewEvacuatedHouseholdDrawer({
                   >
                     <option value="">Unassigned (No Room / Unit)</option>
                     {units.map((u) => {
+                      const isUnitDisabled = u.status === 'inactive' || Boolean(u.deleted_at);
                       const occupancy = Number(u.current_occupancy ?? 0);
                       const capacity = Number(u.max_capacity ?? 0);
                       const available = Math.max(0, capacity - occupancy);
@@ -255,10 +259,12 @@ export default function ViewEvacuatedHouseholdDrawer({
                         <option
                           key={u.unit_id}
                           value={String(u.unit_id)}
-                          disabled={insufficientSpace}
+                          disabled={insufficientSpace || (isUnitDisabled && !isCurrent)}
                         >
                           {u.name} ({typeLabel} • {occupancy}/{capacity}
-                          {insufficientSpace
+                          {isUnitDisabled
+                            ? ' — Disabled'
+                            : insufficientSpace
                             ? ` — Needs ${memberCount} slots`
                             : ` — ${available} slots left`}
                           )

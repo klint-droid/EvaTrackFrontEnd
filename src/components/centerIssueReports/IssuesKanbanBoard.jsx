@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { 
-  Plus, ArrowRight, ArrowLeft,
+  ArrowRight, ArrowLeft,
   MapPin, Wrench, HeartPulse, Shield, AlertTriangle, FileWarning,
-  Clock, Sparkles, CheckCircle2, ShieldCheck, Paperclip
+  Clock, Sparkles, CheckCircle2, ShieldCheck, Paperclip, Video as VideoIcon
 } from 'lucide-react';
 import ActionMenu from '../ui/ActionMenu';
 
@@ -200,6 +200,11 @@ export default function IssuesKanbanBoard({
                     const initials = (report.reporter?.first_name?.[0] || report.reporter?.name?.[0] || reporterName?.[0] || 'U').toUpperCase();
 
                     const isSelected = viewingReport?.report_id === report.report_id;
+                    const mediaCount = (report.attachments?.length || report.attachment_urls?.length || (report.attachment_url ? 1 : 0));
+                    const firstImage = report.attachments?.find(a => a.type === 'image')?.url 
+                      || (report.attachment_url && report.attachment_url.toLowerCase().match(/\.(jpeg|jpg|gif|png|webp)($|\?)/i) ? report.attachment_url : null);
+                    const hasVideo = report.attachments?.some(a => a.type === 'video') 
+                      || (report.attachment_url && report.attachment_url.toLowerCase().match(/\.(mp4|mov|avi|wmv|webm|mkv)($|\?)/i));
 
                     return (
                       <div
@@ -220,8 +225,11 @@ export default function IssuesKanbanBoard({
                             <span>{catTheme.label}</span>
                           </span>
                           <div className="flex items-center gap-1">
-                            {report.attachment_url && (
-                              <Paperclip size={10} className="text-slate-400" />
+                            {mediaCount > 0 && (
+                              <span className="flex items-center gap-0.5 text-slate-400" title={`${mediaCount} media attachment(s)`}>
+                                <Paperclip size={10} />
+                                {mediaCount > 1 && <span className="text-[9px] font-bold">{mediaCount}</span>}
+                              </span>
                             )}
                             <span className="text-[9px] font-mono text-slate-400">{formatTimeAgo(report.created_at)}</span>
                             <ActionMenu
@@ -243,16 +251,26 @@ export default function IssuesKanbanBoard({
                           {report.title}
                         </p>
 
-                        {/* Image Thumbnail (if photo attached) */}
-                        {report.attachment_url && report.attachment_url.toLowerCase().match(/\.(jpeg|jpg|gif|png|webp)$/i) && (
-                          <div className="mb-1.5 rounded-md overflow-hidden h-20 bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60">
+                        {/* Thumbnail: Image or Video */}
+                        {firstImage ? (
+                          <div className="mb-1.5 rounded-md overflow-hidden h-20 bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60 relative">
                             <img 
-                              src={report.attachment_url} 
+                              src={firstImage} 
                               alt="Issue photo" 
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" 
                             />
+                            {mediaCount > 1 && (
+                              <span className="absolute bottom-1 right-1 bg-black/70 text-white text-[9px] font-bold px-1 rounded backdrop-blur-xs">
+                                +{mediaCount - 1}
+                              </span>
+                            )}
                           </div>
-                        )}
+                        ) : hasVideo ? (
+                          <div className="mb-1.5 rounded-md overflow-hidden h-16 bg-slate-900 border border-slate-700/60 flex items-center justify-center gap-1.5 text-indigo-300">
+                            <VideoIcon size={18} />
+                            <span className="text-[10px] font-bold">Video Documentation</span>
+                          </div>
+                        ) : null}
 
                         {/* Evacuation Center */}
                         {report.center?.name && (
@@ -306,18 +324,6 @@ export default function IssuesKanbanBoard({
                   })
                 )}
               </div>
-
-              {/* ── + Create ── */}
-              {canCreate && (
-                <button
-                  type="button"
-                  onClick={openCreateModal}
-                  className="flex items-center gap-1.5 px-3 py-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:white hover:bg-slate-200/60 dark:hover:bg-[#1e2a3d] rounded-b-xl transition-colors border-t border-slate-200/70 dark:border-[#1e2a3d]"
-                >
-                  <Plus size={13} />
-                  <span>Report Issue</span>
-                </button>
-              )}
             </div>
           );
         })}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  Plus, ArrowRight, ArrowLeft,
+  ArrowRight, ArrowLeft,
   MapPin, Droplet, Utensils, HeartPulse, Home, Box,
   Clock, Sparkles, CheckCircle2, Inbox, XCircle
 } from 'lucide-react';
@@ -293,18 +293,6 @@ export default function KanbanBoard({
                   })
                 )}
               </div>
-
-              {/* ── + Create ── */}
-              {canCreate && (
-                <button
-                  type="button"
-                  onClick={openModal}
-                  className="flex items-center gap-1.5 px-3 py-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-[#1e2a3d] rounded-b-xl transition-colors border-t border-slate-200/70 dark:border-[#1e2a3d]"
-                >
-                  <Plus size={13} />
-                  <span>Create</span>
-                </button>
-              )}
             </div>
           );
         })}

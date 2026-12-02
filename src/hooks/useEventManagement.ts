@@ -30,7 +30,7 @@ export const useEventManagement = () => {
   const [showModal, setShowModal] = useState<boolean>(false);
   const [showFilters, setShowFilters] = useState<boolean>(false);
   const [assigningEvent, setAssigningEvent] = useState<any>(null);
-  const [viewingEvent, setViewingEvent] = useState<any>(null);
+  const [viewingEventId, setViewingEventId] = useState<string | number | null>(null);
 
   // 1. Events Query
   const { 
@@ -71,6 +71,23 @@ export const useEventManagement = () => {
   });
 
   const historicalEvents = (historyPagination as any)?.data || [];
+
+  // Single source of truth: derive viewingEvent from live active/historical event queries
+  const viewingEvent = viewingEventId != null
+    ? (events.find((e: any) => String(e.event_id) === String(viewingEventId)) ??
+       historicalEvents.find((e: any) => String(e.event_id) === String(viewingEventId)) ??
+       null)
+    : null;
+
+  const setViewingEvent = (eventOrId: any) => {
+    if (eventOrId == null) {
+      setViewingEventId(null);
+    } else if (typeof eventOrId === 'object') {
+      setViewingEventId(eventOrId.event_id ?? null);
+    } else {
+      setViewingEventId(eventOrId);
+    }
+  };
 
   const fetchEvents = () => {
     return queryClient.invalidateQueries({ queryKey: ['events'] });

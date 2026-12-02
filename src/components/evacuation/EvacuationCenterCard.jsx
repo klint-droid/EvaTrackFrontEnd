@@ -11,12 +11,13 @@ export default function EvacuationCenterCard({
   canEdit,
   canDelete,
   onEdit,
-  onDelete,
+  onToggleStatus,
   onAssignPersonnel,
 }) {
   const current = Number(center.current_occupancy) || 0;
   const max = Number(center.capacity) || 0;
   const percent = max ? Math.min(100, Math.round((current / max) * 100)) : 0;
+  const isDisabled = String(center.status || "active").toLowerCase() === "inactive";
 
   // Status styling
   let statusBadge = {
@@ -24,7 +25,13 @@ export default function EvacuationCenterCard({
     color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
     barColor: "bg-emerald-500",
   };
-  if (percent >= 90) {
+  if (isDisabled) {
+    statusBadge = {
+      label: "Disabled",
+      color: "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30",
+      barColor: "bg-slate-400",
+    };
+  } else if (percent >= 90) {
     statusBadge = {
       label: "Full / Critical",
       color: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
@@ -80,6 +87,12 @@ export default function EvacuationCenterCard({
                   My Station
                 </span>
               )}
+
+              {isDisabled && (
+                <span className="px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                  Disabled
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
@@ -99,9 +112,17 @@ export default function EvacuationCenterCard({
               ...(canEdit && onAssignPersonnel
                 ? [{ label: "Assign Personnel", onClick: () => onAssignPersonnel(center) }]
                 : []),
+              ...(canDelete && onToggleStatus
+                ? [
+                    {
+                      label: isDisabled ? "Enable Center" : "Disable Center",
+                      danger: !isDisabled,
+                      onClick: () => onToggleStatus(center),
+                    },
+                  ]
+                : []),
             ]}
             onEdit={canEdit && onEdit ? () => onEdit(center) : undefined}
-            onDelete={canDelete && onDelete ? () => onDelete(center) : undefined}
           />
         </div>
       </div>

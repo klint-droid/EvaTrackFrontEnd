@@ -27,7 +27,7 @@ export function useCenterUnits({ centerId, pageSize = 15 }: UseCenterUnitsOption
   const [allocations, setAllocations] = useState<Record<string | number, any[]>>({});
 
   // Modals
-  const [viewingUnit, setViewingUnit] = useState<any>(null);
+  const [viewingUnitId, setViewingUnitId] = useState<string | number | null>(null);
   const [unitModal, setUnitModal] = useState<boolean>(false);
   const [editingUnit, setEditingUnit] = useState<any>(null);
   const [assignModal, setAssignModal] = useState<any>(null);
@@ -49,6 +49,22 @@ export function useCenterUnits({ centerId, pageSize = 15 }: UseCenterUnitsOption
   });
 
   const units: any[] = unitsResponse?.data || [];
+
+  // Single source of truth: derive open unit drawer directly from live units query
+  const viewingUnit = viewingUnitId != null
+    ? units.find((u: any) => String(u.unit_id) === String(viewingUnitId)) ?? null
+    : null;
+
+  const setViewingUnit = (unitOrId: any) => {
+    if (unitOrId == null) {
+      setViewingUnitId(null);
+    } else if (typeof unitOrId === 'object') {
+      setViewingUnitId(unitOrId.unit_id ?? null);
+    } else {
+      setViewingUnitId(unitOrId);
+    }
+  };
+
   const unitsMeta = {
     current_page: unitsResponse?.current_page,
     last_page: unitsResponse?.last_page,
@@ -57,8 +73,21 @@ export function useCenterUnits({ centerId, pageSize = 15 }: UseCenterUnitsOption
     to: unitsResponse?.to,
   };
 
-  const fetchUnits = (page = unitsPage) => {
-    setUnitsPage(page);
+  const fetchUnits = (page = unitsPage, savedUnit?: any) => {
+    if (savedUnit?.unit_id != null) {
+      queryClient.setQueriesData({ queryKey: ['centerUnits', centerId] }, (old: any) => {
+        if (!old?.data || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.map((u: any) =>
+            String(u.unit_id) === String(savedUnit.unit_id) ? { ...u, ...savedUnit } : u
+          ),
+        };
+      });
+    }
+    if (typeof page === 'number') {
+      setUnitsPage(page);
+    }
     return queryClient.invalidateQueries({ queryKey: ['centerUnits', centerId] });
   };
 
@@ -80,16 +109,65 @@ export function useCenterUnits({ centerId, pageSize = 15 }: UseCenterUnitsOption
     }
   };
 
+  const triggerToggleUnitStatus = (unit: any) => {
+    if (!unit) return;
+    const isCurrentlyDisabled = unit.status === 'inactive' || Boolean(unit.deleted_at);
+    const assignedCount =
+      Number(unit.assigned_households_count || 0) ||
+      (allocations[unit.unit_id]?.length || 0) ||
+      (unit.unit_allocations?.length || 0) ||
+      (unit.unitAllocations?.length || 0);
+    const occupancy = Number(unit.current_occupancy || 0);
+
+    if (!isCurrentlyDisabled && (assignedCount > 0 || occupancy > 0)) {
+      showAlert(
+        `Cannot disable ${unit.name} while households are assigned to it (${assignedCount || 1} household(s), ${occupancy} evacuee(s)). Unassign all households first.`,
+        'Assigned Households Present',
+        'warning'
+      );
+      return;
+    }
+
+    setDeleteUnitModal(unit);
+  };
+
   const confirmDeleteUnit = async () => {
     if (!deleteUnitModal || !centerId) return;
     setIsDeletingUnit(true);
     try {
-      await deleteUnit(centerId, deleteUnitModal.unit_id);
+      const targetId = deleteUnitModal.unit_id;
+      const wasDisabled = deleteUnitModal.status === 'inactive' || Boolean(deleteUnitModal.deleted_at);
+      const res: any = await deleteUnit(centerId, targetId);
+      const updatedUnit = res?.data;
+
+      queryClient.setQueriesData({ queryKey: ['centerUnits', centerId] }, (old: any) => {
+        if (!old?.data || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.map((u: any) =>
+            String(u.unit_id) === String(targetId)
+              ? {
+                  ...u,
+                  ...(updatedUnit || {}),
+                  status: updatedUnit?.status ?? (wasDisabled ? 'active' : 'inactive'),
+                  deleted_at: updatedUnit
+                    ? updatedUnit.deleted_at
+                    : (wasDisabled ? null : new Date().toISOString()),
+                }
+              : u
+          ),
+        };
+      });
       setDeleteUnitModal(null);
+      showAlert(
+        res?.message || `Unit ${wasDisabled ? 'enabled' : 'disabled'} successfully.`,
+        'Success',
+        'success'
+      );
       queryClient.invalidateQueries({ queryKey: ['centerUnits', centerId] });
       queryClient.invalidateQueries({ queryKey: ['center', centerId] });
     } catch (err: any) {
-      showAlert(err.response?.data?.message || 'Failed to delete unit.', 'Error', 'danger');
+      showAlert(err.response?.data?.message || 'Failed to update unit status.', 'Action Not Allowed', 'warning');
     } finally {
       setIsDeletingUnit(false);
     }
@@ -104,13 +182,15 @@ export function useCenterUnits({ centerId, pageSize = 15 }: UseCenterUnitsOption
     if (unitTypeFilter && !typeLabel.toLowerCase().includes(unitTypeFilter.toLowerCase())) {
       return false;
     }
+    const isDisabled = unit.status === 'inactive' || Boolean(unit.deleted_at);
     const occupancy = Number(unit.current_occupancy ?? 0);
     const capacity = Number(unit.max_capacity ?? 0);
     const percent = capacity > 0 ? Math.round((occupancy / capacity) * 100) : 0;
-    const isFull = capacity > 0 && occupancy >= capacity;
-    const isHigh = percent >= 80 && percent < 100;
-    const isAvailable = percent < 80;
+    const isFull = !isDisabled && capacity > 0 && occupancy >= capacity;
+    const isHigh = !isDisabled && percent >= 80 && percent < 100;
+    const isAvailable = !isDisabled && percent < 80;
 
+    if (unitStatusFilter === "disabled" && !isDisabled) return false;
     if (unitStatusFilter === "available" && !isAvailable) return false;
     if (unitStatusFilter === "high" && !isHigh) return false;
     if (unitStatusFilter === "full" && !isFull) return false;
@@ -152,7 +232,8 @@ export function useCenterUnits({ centerId, pageSize = 15 }: UseCenterUnitsOption
     assignModal,
     setAssignModal,
     deleteUnitModal,
-    setDeleteUnitModal,
+    setDeleteUnitModal: triggerToggleUnitStatus,
+    closeDeleteUnitModal: () => setDeleteUnitModal(null),
     isDeletingUnit,
     confirmDeleteUnit,
   };

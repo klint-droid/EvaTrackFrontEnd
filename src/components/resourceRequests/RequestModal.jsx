@@ -2,38 +2,45 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Package, Users, MapPin, Send, Loader2, Sparkles } from 'lucide-react';
 
-const SUPPLY_PRESETS = [
-  'Food Packs / Relief Goods',
-  'Drinking Water',
-  'Medicines & First Aid Kits',
-  'Hygiene & Sanitation Kits',
-  'Bedding, Mats & Blankets',
-  'Power, Generators & Flashlights',
-  'Infant Care & Diapers',
-  'Cooking & Kitchen Utensils',
+const FALLBACK_SUPPLY_PRESETS = [
+  { type_id: 1, type_key: 'food_packs', type_label: 'Food Packs / Relief Goods', category: 'resource' },
+  { type_id: 2, type_key: 'drinking_water', type_label: 'Drinking Water', category: 'resource' },
+  { type_id: 3, type_key: 'medicines_first_aid', type_label: 'Medicines & First Aid Kits', category: 'resource' },
+  { type_id: 4, type_key: 'hygiene_sanitation', type_label: 'Hygiene & Sanitation Kits', category: 'resource' },
+  { type_id: 5, type_key: 'bedding_mats_blankets', type_label: 'Bedding, Mats & Blankets', category: 'resource' },
+  { type_id: 6, type_key: 'power_generators_flashlights', type_label: 'Power, Generators & Flashlights', category: 'resource' },
+  { type_id: 7, type_key: 'infant_care_diapers', type_label: 'Infant Care & Diapers', category: 'resource' },
+  { type_id: 8, type_key: 'cooking_kitchen_utensils', type_label: 'Cooking & Kitchen Utensils', category: 'resource' },
 ];
 
-const PERSONNEL_PRESETS = [
-  'Medical Team (Doctors / Nurses)',
-  'Search & Rescue (SAR) Team',
-  'Security & Peacekeeping (PNP / Tanod)',
-  'Logistics & Transportation Drivers',
-  'Relief Distribution Volunteers',
-  'Psychosocial & Mental Health Support',
-  'Facility Maintenance & Technicians',
+const FALLBACK_PERSONNEL_PRESETS = [
+  { type_id: 9, type_key: 'medical_team', type_label: 'Medical Team (Doctors / Nurses)', category: 'personnel' },
+  { type_id: 10, type_key: 'search_and_rescue_team', type_label: 'Search & Rescue (SAR) Team', category: 'personnel' },
+  { type_id: 11, type_key: 'security_peacekeeping', type_label: 'Security & Peacekeeping (PNP / Tanod)', category: 'personnel' },
+  { type_id: 12, type_key: 'logistics_drivers', type_label: 'Logistics & Transportation Drivers', category: 'personnel' },
+  { type_id: 13, type_key: 'relief_volunteers', type_label: 'Relief Distribution Volunteers', category: 'personnel' },
+  { type_id: 14, type_key: 'psychosocial_support', type_label: 'Psychosocial & Mental Health Support', category: 'personnel' },
+  { type_id: 15, type_key: 'facility_maintenance', type_label: 'Facility Maintenance & Technicians', category: 'personnel' },
 ];
 
 export default function RequestModal({
   modalOpen, setModalOpen, form, setForm,
   canChooseCenter, canUpdateStatus, centers,
+  resourceTypes = [],
   handleSubmit, saving
 }) {
   const [selectedPreset, setSelectedPreset] = useState('');
   const [customType, setCustomType] = useState('');
 
-  const currentPresets = form.request_type === 'personnel' ? PERSONNEL_PRESETS : SUPPLY_PRESETS;
+  const otherTypeRecord = resourceTypes.find((t) => t.type_key === 'other');
+  const otherTypeId = otherTypeRecord ? Number(otherTypeRecord.type_id) : 16;
 
-  // Synchronize preset and custom input with form.resource_type
+  const dbPresets = resourceTypes.filter((t) => t.category === form.request_type && t.type_key !== 'other');
+  const currentPresets = dbPresets.length > 0
+    ? dbPresets
+    : (form.request_type === 'personnel' ? FALLBACK_PERSONNEL_PRESETS : FALLBACK_SUPPLY_PRESETS);
+
+  // Synchronize preset and custom input with form.resource_type / form.resource_type_id
   useEffect(() => {
     if (!modalOpen) {
       setSelectedPreset('');
@@ -41,38 +48,53 @@ export default function RequestModal({
       return;
     }
 
-    if (!form.resource_type) {
+    if (!form.resource_type && !form.resource_type_id) {
       setSelectedPreset('');
       setCustomType('');
-    } else if (currentPresets.includes(form.resource_type)) {
-      setSelectedPreset(form.resource_type);
-      setCustomType('');
     } else {
-      setSelectedPreset('OTHER');
-      setCustomType(form.resource_type);
+      const matched = currentPresets.find(
+        (p) =>
+          (form.resource_type_id != null && Number(p.type_id) === Number(form.resource_type_id)) ||
+          p.type_label === form.resource_type
+      );
+      if (matched) {
+        setSelectedPreset(String(matched.type_id));
+        setCustomType('');
+      } else {
+        setSelectedPreset('OTHER');
+        setCustomType(form.resource_type || '');
+      }
     }
   }, [modalOpen, form.request_type]);
 
   const handleTypeToggle = (key) => {
     setSelectedPreset('');
     setCustomType('');
-    setForm({ ...form, request_type: key, resource_type: '' });
+    setForm({ ...form, request_type: key, resource_type_id: null, resource_type: '' });
   };
 
   const handlePresetChange = (val) => {
     setSelectedPreset(val);
     if (val === 'OTHER') {
-      setForm({ ...form, resource_type: customType });
-    } else {
+      setForm({ ...form, resource_type_id: otherTypeId, resource_type: customType });
+    } else if (!val) {
       setCustomType('');
-      setForm({ ...form, resource_type: val });
+      setForm({ ...form, resource_type_id: null, resource_type: '' });
+    } else {
+      const picked = currentPresets.find((p) => String(p.type_id) === String(val));
+      setCustomType('');
+      setForm({
+        ...form,
+        resource_type_id: picked ? Number(picked.type_id) : null,
+        resource_type: picked ? picked.type_label : '',
+      });
     }
   };
 
   const handleCustomChange = (e) => {
     const val = e.target.value;
     setCustomType(val);
-    setForm({ ...form, resource_type: val });
+    setForm({ ...form, resource_type_id: otherTypeId, resource_type: val });
   };
 
   if (!modalOpen) return null;
@@ -128,9 +150,9 @@ export default function RequestModal({
               >
                 <option value="">Select {form.request_type === 'resource' ? 'Supply Type' : 'Personnel Type'}...</option>
                 {currentPresets.map(preset => (
-                  <option key={preset} value={preset}>{preset}</option>
+                  <option key={preset.type_id} value={String(preset.type_id)}>{preset.type_label}</option>
                 ))}
-                <option value="OTHER">✨ Other (Specify custom)</option>
+                <option value="OTHER">Other</option>
               </select>
             </div>
 

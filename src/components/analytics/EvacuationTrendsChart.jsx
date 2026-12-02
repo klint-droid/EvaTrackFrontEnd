@@ -13,9 +13,9 @@ export default function EvacuationTrendsChart({ analytics }) {
                 </div>
                 <div>
                     <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
-                        Daily Evacuation Intake Curves
+                        Hourly Evacuation Intake Curves
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Timeline of daily admitted households and total physical evacuees</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Timeline of hourly admitted households and total physical evacuees</p>
                 </div>
             </div>
 
@@ -38,17 +38,17 @@ export default function EvacuationTrendsChart({ analytics }) {
                             <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
                             <Tooltip 
                                 contentStyle={{ backgroundColor: "#ffffff", borderColor: "#e2e8f0", borderRadius: "10px", color: "#1e293b", fontSize: "12px" }}
-                                labelFormatter={(label) => `Date: ${label}`}
+                                labelFormatter={(label, payload) => `Time: ${payload?.[0]?.payload?.full_time || label}`}
                             />
                             <Legend verticalAlign="top" height={36} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
-                            <Area type="monotone" name="Evacuated Individuals" dataKey="individuals" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorIndividuals)" />
-                            <Area type="monotone" name="Evacuated Households" dataKey="households" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorHouseholds)" />
+                            <Area type="monotone" name="Evacuated Individuals" dataKey="individuals" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorIndividuals)" dot={{ r: 3 }} activeDot={{ r: 5 }} />
+                            <Area type="monotone" name="Evacuated Households" dataKey="households" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorHouseholds)" dot={{ r: 3 }} activeDot={{ r: 5 }} />
                         </AreaChart>
                     </ResponsiveContainer>
                 ) : (
                     <div className="h-full flex flex-col items-center justify-center text-slate-400 text-xs">
                         <AlertCircle size={28} className="mb-2 text-slate-400" />
-                        No daily intake records recorded for selected scope.
+                        No hourly intake records recorded for selected scope.
                     </div>
                 )}
             </div>

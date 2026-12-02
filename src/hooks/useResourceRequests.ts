@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getResourceRequests } from '../api/resourceRequests/getResourceRequests';
+import { getResourceRequestTypes } from '../api/resourceRequests/getResourceRequestTypes';
 import { createResourceRequest } from '../api/resourceRequests/createResourceRequest';
 import { updateResourceRequestStatus } from '../api/resourceRequests/updateResourceRequestStatus';
 import { deleteResourceRequest } from '../api/resourceRequests/deleteResourceRequest';
@@ -11,6 +12,7 @@ import { useAlert } from '../context/AlertContext';
 
 interface FormState {
   request_type: string;
+  resource_type_id: number | null;
   resource_type: string;
   quantity: number | string;
   description: string;
@@ -20,6 +22,7 @@ interface FormState {
 
 const EMPTY_FORM: FormState = {
   request_type: 'resource',
+  resource_type_id: null,
   resource_type: '',
   quantity: 1,
   description: '',
@@ -39,7 +42,7 @@ export const useResourceRequests = () => {
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<string>('');
   const [message, setMessage] = useState<{ text: string; type: string } | null>(null);
-  const [viewingRequest, setViewingRequest] = useState<any>(null);
+  const [viewingRequestId, setViewingRequestId] = useState<string | number | null>(null);
 
   const canChooseCenter: boolean = can('centers:choose');
   const canUpdateStatus: boolean = false; // Admins cannot update status; handled by external system
@@ -71,6 +74,13 @@ export const useResourceRequests = () => {
     staleTime: 1000 * 60 * 2,
   });
 
+  // 3b. Normalized Resource Request Types query
+  const { data: resourceTypes = [] } = useQuery<any[]>({
+    queryKey: ['resourceRequestTypes'],
+    queryFn: getResourceRequestTypes,
+    staleTime: 1000 * 60 * 10,
+  });
+
   // 4. Resource requests query
   const { 
     data: resourceRequestsData = { data: [], summary: {} } as any,
@@ -94,6 +104,21 @@ export const useResourceRequests = () => {
     critical: 0, high: 0, medium: 0, low: 0,
   };
 
+  // Single source of truth: derive open drawer item directly from live query data
+  const viewingRequest = viewingRequestId != null
+    ? requests.find((r: any) => String(r.request_id) === String(viewingRequestId)) ?? null
+    : null;
+
+  const setViewingRequest = (requestOrId: any) => {
+    if (requestOrId == null) {
+      setViewingRequestId(null);
+    } else if (typeof requestOrId === 'object') {
+      setViewingRequestId(requestOrId.request_id ?? null);
+    } else {
+      setViewingRequestId(requestOrId);
+    }
+  };
+
   // Create Request Mutation
   const createMutation = useMutation({
     mutationFn: async (payload: any) => {
@@ -110,18 +135,56 @@ export const useResourceRequests = () => {
     }
   });
 
-  // Status Change Mutation
+  // Status Change Mutation (optimistic cache update so board/list + drawer stay in sync instantly)
   const updateStatusMutation = useMutation({
     mutationFn: async ({ requestId, status }: { requestId: string | number, status: string }) => {
       return await updateResourceRequestStatus(String(requestId), status as any);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['resourceRequests'] });
+    onMutate: async ({ requestId, status }) => {
+      await queryClient.cancelQueries({ queryKey: ['resourceRequests'] });
+      const previous = queryClient.getQueriesData({ queryKey: ['resourceRequests'] });
+
+      queryClient.setQueriesData({ queryKey: ['resourceRequests'] }, (old: any) => {
+        if (!old?.data || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.map((r: any) => {
+            if (String(r.request_id) !== String(requestId)) return r;
+            const nextStatus =
+              r.status && typeof r.status === 'object'
+                ? { ...r.status, status_key: status }
+                : status;
+            return { ...r, status: nextStatus, updated_at: new Date().toISOString() };
+          }),
+        };
+      });
+
+      return { previous };
+    },
+    onSuccess: (res: any) => {
+      const updated = res?.data;
+      if (updated?.request_id != null) {
+        queryClient.setQueriesData({ queryKey: ['resourceRequests'] }, (old: any) => {
+          if (!old?.data || !Array.isArray(old.data)) return old;
+          return {
+            ...old,
+            data: old.data.map((r: any) =>
+              String(r.request_id) === String(updated.request_id) ? { ...r, ...updated } : r
+            ),
+          };
+        });
+      }
       showMessage('Request status updated.');
     },
-    onError: (err: any) => {
+    onError: (err: any, _vars, context: any) => {
+      context?.previous?.forEach(([key, data]: [any, any]) => {
+        queryClient.setQueryData(key, data);
+      });
       showMessage(err.response?.data?.message || 'Failed to update status.', 'error');
-    }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['resourceRequests'] });
+    },
   });
 
   // Delete Mutation
@@ -129,7 +192,17 @@ export const useResourceRequests = () => {
     mutationFn: async (requestId: string | number) => {
       return await deleteResourceRequest(String(requestId));
     },
-    onSuccess: () => {
+    onSuccess: (_res, requestId) => {
+      if (String(viewingRequestId) === String(requestId)) {
+        setViewingRequestId(null);
+      }
+      queryClient.setQueriesData({ queryKey: ['resourceRequests'] }, (old: any) => {
+        if (!old?.data || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.filter((r: any) => String(r.request_id) !== String(requestId)),
+        };
+      });
       queryClient.invalidateQueries({ queryKey: ['resourceRequests'] });
       showMessage('Request deleted successfully.');
     },
@@ -187,11 +260,13 @@ export const useResourceRequests = () => {
     }
 
     await createMutation.mutateAsync({
-      request_type:  form.request_type,
-      resource_type: form.resource_type,
-      quantity:      Number(form.quantity),
-      description:   form.description,
-      target_agency: form.target_agency || 'ResQperation',
+      category:         form.request_type,
+      request_type:     form.request_type,
+      resource_type_id: form.resource_type_id,
+      resource_type:    form.resource_type,
+      quantity:         Number(form.quantity),
+      description:      form.description,
+      target_agency:    form.target_agency || 'ResQperation',
       ...(form.evacuation_center_id && {
         evacuation_center_id: form.evacuation_center_id
       }),
@@ -224,6 +299,7 @@ export const useResourceRequests = () => {
     requests,
     summary,
     centers,
+    resourceTypes,
     activeEvents,
     selectedEventId, setSelectedEventId,
     loading,

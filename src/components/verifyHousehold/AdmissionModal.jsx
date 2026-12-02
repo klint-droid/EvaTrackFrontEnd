@@ -5,8 +5,12 @@ import { UserCheck, X, AlertCircle, MapPin, CheckCircle2, Loader2 } from "lucide
 const getEvacuationProgress = (h) => {
     if (!h) return null;
     const currentEvac = h.current_evacuation || h.currentEvacuation;
-    const isEvacuated = currentEvac && (currentEvac.household_status_id === 2 || currentEvac.household_status_id === "2") && !currentEvac.event?.ended_at;
-    const isReturned = currentEvac && (currentEvac.household_status_id === 6 || currentEvac.household_status_id === "6");
+    const latestEvac = h.latest_evacuation || h.latestEvacuation;
+    const currentActive = currentEvac && !currentEvac.event?.ended_at ? currentEvac : null;
+    const latestActive = latestEvac && !latestEvac.event?.ended_at ? latestEvac : null;
+    const isEvacuated = currentActive && (currentActive.household_status_id === 2 || currentActive.household_status_id === "2");
+    const isReturned = (!isEvacuated && latestActive && (latestActive.household_status_id === 6 || latestActive.household_status_id === "6")) ||
+                       (currentActive && (currentActive.household_status_id === 6 || currentActive.household_status_id === "6"));
 
     const evacuated = isEvacuated ? Number(currentEvac.evacuated_count || 0) : 0;
     const total = Math.max(

@@ -17,7 +17,7 @@ interface FormState {
   title: string;
   description: string;
   severity: string;
-  attachment: File | null;
+  attachments: File[];
 }
 
 const EMPTY_FORM: FormState = {
@@ -26,7 +26,7 @@ const EMPTY_FORM: FormState = {
   title: '',
   description: '',
   severity: 'medium',
-  attachment: null,
+  attachments: [],
 };
 
 export const useCenterIssueReports = () => {
@@ -35,7 +35,7 @@ export const useCenterIssueReports = () => {
 
   const [modalOpen, setModalOpen] = useState<boolean>(false);
   const [editingReport, setEditingReport] = useState<any>(null);
-  const [viewingReport, setViewingReport] = useState<any>(null);
+  const [viewingReportId, setViewingReportId] = useState<string | number | null>(null);
   const [showFilters, setShowFilters] = useState<boolean>(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
 
@@ -118,6 +118,21 @@ export const useCenterIssueReports = () => {
     critical: 0, high: 0, medium: 0, low: 0,
   };
 
+  // Single source of truth: derive open drawer item directly from live query data
+  const viewingReport = viewingReportId != null
+    ? reports.find((r: any) => String(r.report_id) === String(viewingReportId)) ?? null
+    : null;
+
+  const setViewingReport = (reportOrId: any) => {
+    if (reportOrId == null) {
+      setViewingReportId(null);
+    } else if (typeof reportOrId === 'object') {
+      setViewingReportId(reportOrId.report_id ?? null);
+    } else {
+      setViewingReportId(reportOrId);
+    }
+  };
+
   // Create / Update Mutation
   const saveReportMutation = useMutation({
     mutationFn: async (payloadToSubmit: any) => {
@@ -127,7 +142,19 @@ export const useCenterIssueReports = () => {
         return await createCenterIssueReport(payloadToSubmit);
       }
     },
-    onSuccess: () => {
+    onSuccess: (res: any) => {
+      const saved = res?.data;
+      if (editingReport && saved?.report_id != null) {
+        queryClient.setQueriesData({ queryKey: ['centerIssueReports'] }, (old: any) => {
+          if (!old?.data || !Array.isArray(old.data)) return old;
+          return {
+            ...old,
+            data: old.data.map((r: any) =>
+              String(r.report_id) === String(saved.report_id) ? { ...r, ...saved } : r
+            ),
+          };
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ['centerIssueReports'] });
       showMessage(editingReport ? 'Issue report updated successfully.' : 'Issue report submitted successfully.');
       setModalOpen(false);
@@ -139,18 +166,56 @@ export const useCenterIssueReports = () => {
     }
   });
 
-  // Status Change Mutation
+  // Status Change Mutation (optimistic cache update so board/list + drawer stay in sync instantly)
   const updateStatusMutation = useMutation({
     mutationFn: async ({ reportId, status }: { reportId: string | number, status: string }) => {
       return await updateCenterIssueReportStatus(reportId as any, status as any);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['centerIssueReports'] });
+    onMutate: async ({ reportId, status }) => {
+      await queryClient.cancelQueries({ queryKey: ['centerIssueReports'] });
+      const previous = queryClient.getQueriesData({ queryKey: ['centerIssueReports'] });
+
+      queryClient.setQueriesData({ queryKey: ['centerIssueReports'] }, (old: any) => {
+        if (!old?.data || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.map((r: any) => {
+            if (String(r.report_id) !== String(reportId)) return r;
+            const nextStatus =
+              r.status && typeof r.status === 'object'
+                ? { ...r.status, status_key: status }
+                : status;
+            return { ...r, status: nextStatus, updated_at: new Date().toISOString() };
+          }),
+        };
+      });
+
+      return { previous };
+    },
+    onSuccess: (res: any) => {
+      const updated = res?.data;
+      if (updated?.report_id != null) {
+        queryClient.setQueriesData({ queryKey: ['centerIssueReports'] }, (old: any) => {
+          if (!old?.data || !Array.isArray(old.data)) return old;
+          return {
+            ...old,
+            data: old.data.map((r: any) =>
+              String(r.report_id) === String(updated.report_id) ? { ...r, ...updated } : r
+            ),
+          };
+        });
+      }
       showMessage('Issue report status updated.');
     },
-    onError: (err: any) => {
+    onError: (err: any, _vars, context: any) => {
+      context?.previous?.forEach(([key, data]: [any, any]) => {
+        queryClient.setQueryData(key, data);
+      });
       showMessage(err.response?.data?.message || 'Failed to update status.', 'error');
-    }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['centerIssueReports'] });
+    },
   });
 
   // Delete Mutation
@@ -158,7 +223,17 @@ export const useCenterIssueReports = () => {
     mutationFn: async (reportId: string | number) => {
       return await deleteCenterIssueReport(reportId as any);
     },
-    onSuccess: () => {
+    onSuccess: (_res, reportId) => {
+      if (String(viewingReportId) === String(reportId)) {
+        setViewingReportId(null);
+      }
+      queryClient.setQueriesData({ queryKey: ['centerIssueReports'] }, (old: any) => {
+        if (!old?.data || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.filter((r: any) => String(r.report_id) !== String(reportId)),
+        };
+      });
       queryClient.invalidateQueries({ queryKey: ['centerIssueReports'] });
       showMessage('Issue report deleted successfully.');
     },
@@ -238,7 +313,7 @@ export const useCenterIssueReports = () => {
       title: report.title || '',
       description: report.description || '',
       severity: report.severity || report.severity_key || 'medium',
-      attachment: null,
+      attachments: [],
     });
     setModalOpen(true);
   };
@@ -256,16 +331,18 @@ export const useCenterIssueReports = () => {
 
     let payloadToSubmit: any;
 
-    if (form.attachment) {
+    if (form.attachments && form.attachments.length > 0) {
       const formData = new FormData();
       formData.append('category', form.category);
       formData.append('title', form.title);
       formData.append('description', form.description ? form.description.trim() : '');
       formData.append('severity', form.severity);
       if (canChooseCenter && form.evacuation_center_id) {
-          formData.append('evacuation_center_id', form.evacuation_center_id);
+        formData.append('evacuation_center_id', form.evacuation_center_id);
       }
-      formData.append('attachment', form.attachment);
+      form.attachments.forEach((file) => {
+        formData.append('attachments[]', file);
+      });
       payloadToSubmit = formData;
     } else {
       payloadToSubmit = {
@@ -282,7 +359,43 @@ export const useCenterIssueReports = () => {
     await saveReportMutation.mutateAsync(payloadToSubmit);
   };
 
+  const STATUS_LABELS: Record<string, string> = {
+    open: 'Open',
+    in_progress: 'In Progress',
+    resolved: 'Resolved',
+    closed: 'Closed',
+  };
+
   const handleStatusChange = async (reportId: string | number, status: string) => {
+    const target = reports.find((r: any) => String(r.report_id) === String(reportId));
+    const currentStatus = String(
+      (typeof target?.status === 'object' ? target?.status?.status_key : target?.status) || 'open'
+    ).toLowerCase();
+    const nextStatus = String(status || '').toLowerCase();
+
+    if (currentStatus === nextStatus) return;
+
+    const isMovingBackFromResolved =
+      (currentStatus === 'resolved' && (nextStatus === 'open' || nextStatus === 'in_progress')) ||
+      (currentStatus === 'closed' && nextStatus !== 'closed');
+
+    if (isMovingBackFromResolved) {
+      const fromLabel = STATUS_LABELS[currentStatus] || currentStatus;
+      const toLabel = STATUS_LABELS[nextStatus] || nextStatus;
+      const issueTitle = target?.title ? `"${target.title}"` : `issue ${reportId}`;
+
+      showConfirm(
+        `Caution: ${issueTitle} is already marked as ${fromLabel}. Moving it back to ${toLabel} will reopen active work on this issue. Do you want to proceed?`,
+        async () => {
+          await updateStatusMutation.mutateAsync({ reportId, status });
+        },
+        'Move Resolved Issue Back?',
+        'warning',
+        `Move to ${toLabel}`
+      );
+      return;
+    }
+
     await updateStatusMutation.mutateAsync({ reportId, status });
   };
 

@@ -6,11 +6,11 @@ import {
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { getCenters }    from "../../api/evacuation/getCenters";
-import { deleteCenter }  from "../../api/evacuation/deleteCenter";
-import { createCenter }  from "../../api/evacuation/createCenter";
-import { updateCenter }  from "../../api/evacuation/updateCenter";
-import { can, isPersonnel, getAssignedCenterId } from "../../utils/roles";
+import { getCenters }          from "../../api/evacuation/getCenters";
+import { toggleCenterStatus }  from "../../api/evacuation/deleteCenter";
+import { createCenter }        from "../../api/evacuation/createCenter";
+import { updateCenter }        from "../../api/evacuation/updateCenter";
+import { can, getAssignedCenterId } from "../../utils/roles";
 
 import CenterModal  from "../../components/evacuation/CenterModal";
 import AssignPersonnelModal from "../../components/evacuation/AssignPersonnelModal";
@@ -33,7 +33,7 @@ export default function EvacuationList() {
   const [mobileTab, setMobileTab]             = useState("list"); // 'list' | 'map'
   const [modalOpen, setModalOpen]             = useState(false);
   const [assigningCenter, setAssigningCenter] = useState(null);
-  const [deleteConfirmState, setDeleteConfirmState] = useState({ isOpen: false, centerId: null, isLoading: false });
+  const [statusConfirmState, setStatusConfirmState] = useState({ isOpen: false, center: null, targetStatus: null, isLoading: false });
   const [saveConfirmState, setSaveConfirmState]     = useState({ isOpen: false, formData: null, isLoading: false });
   const [selected, setSelected]               = useState(null);
   const [colFilters, setColFilters]           = useState({ name: '' });
@@ -83,19 +83,59 @@ export default function EvacuationList() {
     }
   };
 
-  const handleDelete = async (id) => {
-    const targetId = typeof id === "string" || typeof id === "number" ? id : deleteConfirmState.centerId;
-    if (!targetId) return;
+  const triggerToggleStatus = (center) => {
+    if (!center) return;
+    const isCurrentlyDisabled = String(center.status || "active").toLowerCase() === "inactive";
+    const nextStatus = isCurrentlyDisabled ? "active" : "inactive";
+    const activeOccupants = Number(center.current_occupancy) || 0;
+    const activeHouseholds = Number(center.household_count) || 0;
 
-    setDeleteConfirmState(prev => ({ ...prev, isLoading: true }));
+    if (nextStatus === "inactive" && (activeOccupants > 0 || activeHouseholds > 0)) {
+      showAlert(
+        `Cannot disable ${center.name} while there are active evacuations (${activeHouseholds} household(s), ${activeOccupants} evacuee(s) currently admitted).`,
+        "Active Evacuations Present",
+        "warning"
+      );
+      return;
+    }
+
+    setStatusConfirmState({
+      isOpen: true,
+      center,
+      targetStatus: nextStatus,
+      isLoading: false,
+    });
+  };
+
+  const handleConfirmToggleStatus = async () => {
+    const { center, targetStatus } = statusConfirmState;
+    if (!center) return;
+
+    setStatusConfirmState((prev) => ({ ...prev, isLoading: true }));
     try {
-      await deleteCenter(targetId);
-      showAlert("Evacuation Center deleted successfully!", "Success", "success");
-      setDeleteConfirmState({ isOpen: false, centerId: null, isLoading: false });
+      const res = await toggleCenterStatus(center.evacuation_center_id, targetStatus);
+      const updated = res?.data;
+      setCenters((prev) =>
+        prev.map((c) =>
+          String(c.evacuation_center_id) === String(center.evacuation_center_id)
+            ? { ...c, ...(updated || {}), status: targetStatus }
+            : c
+        )
+      );
+      showAlert(
+        res?.message || `Evacuation Center ${targetStatus === "inactive" ? "disabled" : "enabled"} successfully!`,
+        "Success",
+        "success"
+      );
+      setStatusConfirmState({ isOpen: false, center: null, targetStatus: null, isLoading: false });
       fetchCenters();
     } catch (err) {
-      showAlert(err.response?.data?.message || "Failed to delete evacuation center.", "Error", "danger");
-      setDeleteConfirmState(prev => ({ ...prev, isLoading: false }));
+      showAlert(
+        err.response?.data?.message || "Failed to update evacuation center status.",
+        "Action Not Allowed",
+        "warning"
+      );
+      setStatusConfirmState((prev) => ({ ...prev, isLoading: false }));
     }
   };
 
@@ -263,14 +303,7 @@ export default function EvacuationList() {
                           setSelected(c);
                           setModalOpen(true);
                         }}
-                        onDelete={(c) => {
-                          setSelected(c);
-                          setDeleteConfirmState({
-                            isOpen: true,
-                            centerId: c.evacuation_center_id,
-                            isLoading: false,
-                          });
-                        }}
+                        onToggleStatus={(c) => triggerToggleStatus(c)}
                         onAssignPersonnel={(c) => setAssigningCenter(c)}
                       />
                     );
@@ -371,6 +404,11 @@ export default function EvacuationList() {
                                   My Station
                                 </span>
                               )}
+                              {String(c.status || "active").toLowerCase() === "inactive" && (
+                                <span className="px-1.5 py-0.2 text-[8px] font-black uppercase tracking-wider rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400">
+                                  Disabled
+                                </span>
+                              )}
                             </div>
                             <p className="text-[10px] text-slate-400 truncate max-w-[280px] leading-tight">
                               {c.osm_address || "No location address recorded"}
@@ -388,7 +426,13 @@ export default function EvacuationList() {
                           <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                             <div
                               className={`h-full rounded-full transition-all duration-500 ${
-                                percent >= 90 ? "bg-red-500" : percent >= 70 ? "bg-amber-500" : "bg-emerald-500"
+                                String(c.status || "active").toLowerCase() === "inactive"
+                                  ? "bg-slate-400"
+                                  : percent >= 90
+                                  ? "bg-red-500"
+                                  : percent >= 70
+                                  ? "bg-amber-500"
+                                  : "bg-emerald-500"
                               }`}
                               style={{ width: `${percent}%` }}
                             />
@@ -418,10 +462,18 @@ export default function EvacuationList() {
                         <RowMenu
                           onView={() => navigate(`/evacuation-centers/${c.evacuation_center_id}`)}
                           actions={[
-                            ...(canEdit ? [{ label: "Assign Personnel", onClick: () => setAssigningCenter(c) }] : [])
+                            ...(canEdit ? [{ label: "Assign Personnel", onClick: () => setAssigningCenter(c) }] : []),
+                            ...(canDelete
+                              ? [
+                                  {
+                                    label: String(c.status || "active").toLowerCase() === "inactive" ? "Enable Center" : "Disable Center",
+                                    danger: String(c.status || "active").toLowerCase() !== "inactive",
+                                    onClick: () => triggerToggleStatus(c),
+                                  },
+                                ]
+                              : []),
                           ]}
                           onEdit={canEdit ? () => { setSelected(c); setModalOpen(true); } : undefined}
-                          onDelete={canDelete ? () => { setSelected(c); setDeleteConfirmState({ isOpen: true, centerId: c.evacuation_center_id, isLoading: false }); } : undefined}
                         />
                       </TableCell>
                     </TableRow>
@@ -448,15 +500,19 @@ export default function EvacuationList() {
         initialData={selected}
       />
       <AlertConfirmModal
-        isOpen={deleteConfirmState.isOpen}
-        title="Delete Evacuation Center"
-        message="Are you sure you want to delete this evacuation center? This action is permanent and will remove all associated records."
-        confirmText="Delete Center"
+        isOpen={statusConfirmState.isOpen}
+        title={statusConfirmState.targetStatus === "inactive" ? "Disable Evacuation Center" : "Enable Evacuation Center"}
+        message={
+          statusConfirmState.targetStatus === "inactive"
+            ? `Are you sure you want to disable ${statusConfirmState.center?.name || "this evacuation center"}? It will remain in the system for historical and logging purposes, but cannot admit evacuees while disabled.`
+            : `Are you sure you want to enable ${statusConfirmState.center?.name || "this evacuation center"} and mark it active for evacuation operations?`
+        }
+        confirmText={statusConfirmState.targetStatus === "inactive" ? "Disable Center" : "Enable Center"}
         cancelText="Cancel"
-        type="danger"
-        isLoading={deleteConfirmState.isLoading}
-        onConfirm={() => handleDelete(deleteConfirmState.centerId)}
-        onClose={() => setDeleteConfirmState({ isOpen: false, centerId: null, isLoading: false })}
+        type={statusConfirmState.targetStatus === "inactive" ? "warning" : "success"}
+        isLoading={statusConfirmState.isLoading}
+        onConfirm={handleConfirmToggleStatus}
+        onClose={() => setStatusConfirmState({ isOpen: false, center: null, targetStatus: null, isLoading: false })}
       />
       <AlertConfirmModal
         isOpen={saveConfirmState.isOpen}

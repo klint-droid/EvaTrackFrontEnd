@@ -24,4 +24,12 @@ export interface CenterIssueReport {
     reported_by_user: User | null;
     handled_by_user: User | null;
     center?: Center | null;
+    attachment_url?: string | null;
+    attachment_urls?: string[];
+    attachments?: Array<{
+        url: string;
+        type: 'image' | 'video';
+        name: string;
+        path?: string;
+    }>;
 }

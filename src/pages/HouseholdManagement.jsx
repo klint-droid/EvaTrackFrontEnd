@@ -216,11 +216,13 @@ export default function HouseholdManagement() {
     const getEvacuationProgress = (household) => {
         const currentEvac = household.current_evacuation || household.currentEvacuation;
         const latestEvac = household.latest_evacuation || household.latestEvacuation;
-        const isEvacuated = currentEvac && (currentEvac.household_status_id === 2 || currentEvac.household_status_id === "2") && Number(currentEvac.evacuated_count || 0) > 0;
-        const isReturned = (!isEvacuated && latestEvac && (latestEvac.household_status_id === 6 || latestEvac.household_status_id === "6")) ||
-                           (currentEvac && (currentEvac.household_status_id === 6 || currentEvac.household_status_id === "6"));
+        const currentActive = currentEvac && !currentEvac.event?.ended_at ? currentEvac : null;
+        const latestActive = latestEvac && !latestEvac.event?.ended_at ? latestEvac : null;
+        const isEvacuated = currentActive && (currentActive.household_status_id === 2 || currentActive.household_status_id === "2") && Number(currentActive.evacuated_count || 0) > 0;
+        const isReturned = (!isEvacuated && latestActive && (latestActive.household_status_id === 6 || latestActive.household_status_id === "6")) ||
+                           (currentActive && (currentActive.household_status_id === 6 || currentActive.household_status_id === "6"));
         
-        const evacuated = isEvacuated ? Number(currentEvac.evacuated_count || 0) : 0;
+        const evacuated = isEvacuated ? Number(currentActive.evacuated_count || 0) : 0;
         // Accurately resolve total members from actual registered members count, declared count, or evacuated count
         const total = Math.max(
             Number(household.members_count || 0),
@@ -291,13 +293,17 @@ export default function HouseholdManagement() {
     const totalHouseholds = pagination.total || households.length;
     const evacuatedCount = households.filter(h => {
         const evac = h.current_evacuation || h.currentEvacuation;
-        return evac && (evac.household_status_id === 2 || evac.household_status_id === "2");
+        return evac && !evac.event?.ended_at && (evac.household_status_id === 2 || evac.household_status_id === "2");
     }).length;
     const notEvacuatedCount = households.filter(h => {
         const evac = h.current_evacuation || h.currentEvacuation;
-        return !evac || (evac.household_status_id !== 2 && evac.household_status_id !== "2");
+        return !evac || Boolean(evac.event?.ended_at) || (evac.household_status_id !== 2 && evac.household_status_id !== "2");
     }).length;
-    const totalMembers = households.reduce((sum, h) => sum + (h.current_evacuation ? h.current_evacuation.evacuated_count : (h.members_count || 0)), 0);
+    const totalMembers = households.reduce((sum, h) => {
+        const evac = h.current_evacuation || h.currentEvacuation;
+        const activeCount = evac && !evac.event?.ended_at ? evac.evacuated_count : null;
+        return sum + (activeCount ?? (h.members_count || 0));
+    }, 0);
 
     const perPage = pagination.per_page || 10;
     const currentPage = pagination.current_page || 1;
@@ -469,7 +475,7 @@ export default function HouseholdManagement() {
                                         </span>
                                     </TableCell>
                                     <TableCell className="text-xs">
-                                        {h.current_evacuation && Number(h.current_evacuation.evacuated_count || 0) > 0 ? (
+                                        {h.current_evacuation && !h.current_evacuation.event?.ended_at && Number(h.current_evacuation.evacuated_count || 0) > 0 ? (
                                             <div>
                                                 <p className="font-medium text-slate-700 dark:text-slate-200 leading-tight">
                                                     {h.current_evacuation.center?.name || '—'}
@@ -478,7 +484,8 @@ export default function HouseholdManagement() {
                                                     {h.current_evacuation.unit_allocation?.unit?.name || 'No unit assigned'}
                                                 </p>
                                             </div>
-                                        ) : (h.latest_evacuation || h.latestEvacuation) && (
+                                        ) : (h.latest_evacuation || h.latestEvacuation) &&
+                                            !(h.latest_evacuation || h.latestEvacuation).event?.ended_at && (
                                             (h.latest_evacuation || h.latestEvacuation).household_status_id === 6 ||
                                             (h.latest_evacuation || h.latestEvacuation).household_status_id === "6"
                                         ) ? (

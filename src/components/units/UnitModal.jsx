@@ -28,7 +28,7 @@ export default function UnitModal({ centerId, unit, onClose, onSaved, units, cen
 
     const getTotalWithoutCurrent = () => {
         return (units || [])
-            .filter(u => u.unit_id !== unit?.unit_id)
+            .filter(u => u.unit_id !== unit?.unit_id && u.status !== 'inactive' && !u.deleted_at)
             .reduce((sum, u) => sum + (Number(u.max_capacity) || 0), 0);
     };
 
@@ -64,12 +64,21 @@ export default function UnitModal({ centerId, unit, onClose, onSaved, units, cen
                 type_id: Number(form.type_id),
                 max_capacity: newCapacity,
             };
+            let savedUnit = null;
             if (unit) {
-                await updateUnit(centerId, unit.unit_id, payload);
+                const res = await updateUnit(centerId, unit.unit_id, payload);
+                const selectedType = types.find(t => Number(t.type_id) === Number(payload.type_id));
+                savedUnit = {
+                    ...unit,
+                    ...payload,
+                    ...(res?.data || {}),
+                    ...(selectedType ? { type: selectedType } : {}),
+                };
             } else {
-                await createUnit(centerId, payload);
+                const res = await createUnit(centerId, payload);
+                savedUnit = res?.data || null;
             }
-            onSaved();
+            onSaved(savedUnit);
             onClose();
         } catch (err) {
             setError(err.response?.data?.message || 'Failed to save unit.');

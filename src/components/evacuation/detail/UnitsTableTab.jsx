@@ -100,6 +100,7 @@ export default function UnitsTableTab({
                                     { value: "available", label: "Available (< 80%)" },
                                     { value: "high", label: "High (80% - 99%)" },
                                     { value: "full", label: "Fully Occupied (100%)" },
+                                    { value: "disabled", label: "Disabled" },
                                 ]}
                             >
                                 Occupancy Status
@@ -121,6 +122,7 @@ export default function UnitsTableTab({
                             </TableRow>
                         ) : (
                             filteredUnits.map((unit) => {
+                                const isDisabled = unit.status === 'inactive' || Boolean(unit.deleted_at);
                                 const occupancy = Number(unit.current_occupancy ?? 0);
                                 const capacity = Number(unit.max_capacity ?? 0);
                                 const percent = capacity > 0 ? Math.round((occupancy / capacity) * 100) : 0;
@@ -194,8 +196,8 @@ export default function UnitsTableTab({
                                             </TableCell>
                                             <TableCell>
                                                 <StatusBadge
-                                                    label={percent >= 100 ? `Full (${percent}%)` : percent >= 80 ? `High (${percent}%)` : `Available (${percent}%)`}
-                                                    color={percent >= 100 ? "red" : percent >= 80 ? "orange" : "green"}
+                                                    label={isDisabled ? "Disabled" : percent >= 100 ? `Full (${percent}%)` : percent >= 80 ? `High (${percent}%)` : `Available (${percent}%)`}
+                                                    color={isDisabled ? "gray" : percent >= 100 ? "red" : percent >= 80 ? "orange" : "green"}
                                                 />
                                             </TableCell>
                                             <TableCell className="text-center">
@@ -219,16 +221,18 @@ export default function UnitsTableTab({
                                             {canManage && (
                                                 <TableCell className="text-right">
                                                     <div className="flex items-center justify-end">
-                                                        <button
-                                                            type="button"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                setAssignModal(unit);
-                                                            }}
-                                                            className="px-2.5 py-1 text-xs font-bold rounded bg-blue-50 text-blue-600 hover:bg-blue-100 border border-transparent hover:border-blue-200 transition-all cursor-pointer"
-                                                        >
-                                                            Assign
-                                                        </button>
+                                                        {!isDisabled && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    setAssignModal(unit);
+                                                                }}
+                                                                className="px-2.5 py-1 text-xs font-bold rounded bg-blue-50 text-blue-600 hover:bg-blue-100 border border-transparent hover:border-blue-200 transition-all cursor-pointer"
+                                                            >
+                                                                Assign
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </TableCell>
                                             )}
@@ -317,6 +321,7 @@ export default function UnitsTableTab({
                     </div>
                 ) : (
                     filteredUnits.map((unit) => {
+                        const isDisabled = unit.status === 'inactive' || Boolean(unit.deleted_at);
                         const occupancy = Number(unit.current_occupancy ?? 0);
                         const capacity = Number(unit.max_capacity ?? 0);
                         const percent = capacity > 0 ? Math.round((occupancy / capacity) * 100) : 0;
@@ -376,8 +381,8 @@ export default function UnitsTableTab({
 
                                     <div onClick={(e) => e.stopPropagation()}>
                                         <StatusBadge
-                                            label={percent >= 100 ? `Full` : percent >= 80 ? `High` : `Available`}
-                                            color={percent >= 100 ? "red" : percent >= 80 ? "orange" : "green"}
+                                            label={isDisabled ? "Disabled" : percent >= 100 ? `Full` : percent >= 80 ? `High` : `Available`}
+                                            color={isDisabled ? "gray" : percent >= 100 ? "red" : percent >= 80 ? "orange" : "green"}
                                         />
                                     </div>
                                 </div>
@@ -419,7 +424,7 @@ export default function UnitsTableTab({
                                         {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                                     </button>
 
-                                    {canManage && (
+                                    {canManage && !isDisabled && (
                                         <button
                                             type="button"
                                             onClick={(e) => {

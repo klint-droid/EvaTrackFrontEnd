@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
-import { AlertCircle, AlertTriangle, Calendar } from "lucide-react";
+import { AlertCircle, AlertTriangle } from "lucide-react";
 import API from "../api";
 import { exportAnalyticsData } from "../api/evacuationRecords/exportAnalyticsData";
 
 // Extracted Components
 import AnalyticsHeader from "../components/analytics/AnalyticsHeader";
-import AnalyticsFilters from "../components/analytics/AnalyticsFilters";
+import AnalyticsFilters, { DEFAULT_RANGE } from "../components/analytics/AnalyticsFilters";
 import AnalyticsKPIs from "../components/analytics/AnalyticsKPIs";
 import EvacuationTrendsChart from "../components/analytics/EvacuationTrendsChart";
 import DemographicPanel from "../components/analytics/DemographicPanel";
@@ -25,9 +25,20 @@ export const clearAnalyticsCache = () => {
     analyticsCacheTime = 0;
 };
 
+const resolveDefaultEventAndRange = (eventsList = []) => {
+    const activeEvent = eventsList.find((evt) => evt.is_active);
+    if (activeEvent) {
+        return { eventId: activeEvent.event_id, range: "all" };
+    }
+    if (eventsList.length > 0) {
+        return { eventId: eventsList[0].event_id, range: "all" };
+    }
+    return { eventId: "all", range: DEFAULT_RANGE };
+};
+
 export default function Analytics() {
     // Derive role context from Zustand for UI branching
-    const storedUser = useUserStore(state => state.user) || {};
+    const storedUser = useUserStore((state) => state.user) || {};
     const isPersonnel = storedUser?.role === "evac_personnel";
     const assignedCenter = storedUser?.assigned_center; // { id, name } or null
 
@@ -37,35 +48,22 @@ export default function Analytics() {
     const [error, setError] = useState(null);
     const { showAlert } = useAlert();
 
-    // Default to Last 7 Days date range to avoid bloated initial payloads
-    const getDefaultDateRange = () => {
-        const end = new Date();
-        const start = new Date();
-        start.setDate(end.getDate() - 7);
-
-        const format = (d) => {
-            const year = d.getFullYear();
-            const month = String(d.getMonth() + 1).padStart(2, "0");
-            const day = String(d.getDate()).padStart(2, "0");
-            return `${year}-${month}-${day}`;
-        };
-
-        return {
-            startDate: format(start),
-            endDate: format(end),
-        };
-    };
-
-    const initialDates = getDefaultDateRange();
-
-    // Dynamic Filter State
-    const initialCenterId = isPersonnel 
+    const initialCenterId = isPersonnel
         ? (assignedCenter?.evacuation_center_id || assignedCenter?.id || storedUser?.assigned_center_id || "all")
         : (analyticsCache?.selectedCenterId || "all");
+
+    const [events, setEvents] = useState(analyticsCache?.events || []);
+    const [eventsLoaded, setEventsLoaded] = useState(Boolean(analyticsCache?.eventsLoaded));
+    const [selectedEventId, setSelectedEventId] = useState(analyticsCache?.selectedEventId || "all");
     const [selectedCenterId, setSelectedCenterId] = useState(initialCenterId);
-    const [startDate, setStartDate] = useState(analyticsCache?.startDate || initialDates.startDate);
-    const [endDate, setEndDate] = useState(analyticsCache?.endDate || initialDates.endDate);
+    const [range, setRange] = useState(
+        ["24h", "3d", "7d", "all"].includes(analyticsCache?.range)
+            ? analyticsCache.range
+            : DEFAULT_RANGE
+    );
     const [centers, setCenters] = useState(analyticsCache?.centers || []);
+
+    const defaultSelection = resolveDefaultEventAndRange(events);
 
     // Export Dropdown State
     const [exportDropdown, setExportDropdown] = useState(false);
@@ -82,16 +80,24 @@ export default function Analytics() {
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
+    const handleEventChange = (nextEventId, explicitRange = null) => {
+        setSelectedEventId(nextEventId);
+        if (explicitRange) {
+            setRange(explicitRange);
+        } else if (nextEventId !== "all") {
+            setRange("all");
+        }
+    };
+
     const handleExport = async (pathType, format) => {
         setExporting(true);
         setExportDropdown(false);
         try {
             await exportAnalyticsData(pathType, {
-                event_id: "all",
+                event_id: selectedEventId,
                 center_id: selectedCenterId,
-                start_date: startDate,
-                end_date: endDate,
-                format: format
+                range: range,
+                format: format,
             });
         } catch (err) {
             console.error("Export failed:", err);
@@ -113,7 +119,29 @@ export default function Analytics() {
         }
     };
 
-    // Fetch the dashboard statistics (scoped by date range and evacuation center)
+    // Fetch list of declared disaster events for dropdown
+    const fetchEvents = async () => {
+        try {
+            const res = await API.get("/api/analytics/events-list");
+            const list = Array.isArray(res.data?.events) ? res.data.events : [];
+            setEvents(list);
+            if (!analyticsCache) {
+                const defaults = resolveDefaultEventAndRange(list);
+                setSelectedEventId(defaults.eventId);
+                setRange(defaults.range);
+            }
+            if (analyticsCache) {
+                analyticsCache.events = list;
+                analyticsCache.eventsLoaded = true;
+            }
+        } catch (err) {
+            console.error("Failed to load disaster events:", err);
+        } finally {
+            setEventsLoaded(true);
+        }
+    };
+
+    // Fetch the dashboard statistics (scoped by disaster event, evacuation center, and time window)
     const fetchAnalytics = async (isRefresh = false, forceLoading = false) => {
         if (isRefresh) {
             setRefreshing(true);
@@ -122,15 +150,12 @@ export default function Analytics() {
         }
 
         try {
-            let queryParams = `event_id=all`;
+            let queryParams = `event_id=${encodeURIComponent(selectedEventId || "all")}`;
             if (selectedCenterId && selectedCenterId !== "all") {
-                queryParams += `&center_id=${selectedCenterId}`;
+                queryParams += `&center_id=${encodeURIComponent(selectedCenterId)}`;
             }
-            if (startDate) {
-                queryParams += `&start_date=${startDate}`;
-            }
-            if (endDate) {
-                queryParams += `&end_date=${endDate}`;
+            if (range) {
+                queryParams += `&range=${encodeURIComponent(range)}`;
             }
 
             const res = await API.get(`/api/analytics/dashboard?${queryParams}`);
@@ -141,9 +166,11 @@ export default function Analytics() {
                 analyticsCache = {
                     data,
                     centers: analyticsCache?.centers || centers,
+                    events: analyticsCache?.events || events,
+                    eventsLoaded: true,
+                    selectedEventId,
                     selectedCenterId,
-                    startDate,
-                    endDate,
+                    range,
                 };
                 analyticsCacheTime = Date.now();
             }
@@ -157,24 +184,29 @@ export default function Analytics() {
     };
 
     useEffect(() => {
-        if (!analyticsCache?.centers?.length) {
+        if (!isPersonnel && !analyticsCache?.centers?.length) {
             fetchCenters();
+        }
+        if (!analyticsCache?.eventsLoaded) {
+            fetchEvents();
         }
     }, []);
 
     useEffect(() => {
+        if (!eventsLoaded) return;
+
         const now = Date.now();
         const isCacheExpired = !analyticsCacheTime || (now - analyticsCacheTime > CACHE_DURATION);
         const paramsChanged = analyticsCache && (
+            analyticsCache.selectedEventId !== selectedEventId ||
             analyticsCache.selectedCenterId !== selectedCenterId ||
-            analyticsCache.startDate !== startDate ||
-            analyticsCache.endDate !== endDate
+            analyticsCache.range !== range
         );
 
         if (isCacheExpired || paramsChanged || !analyticsCache) {
             fetchAnalytics(false, !analyticsCache || paramsChanged);
         }
-    }, [selectedCenterId, startDate, endDate]);
+    }, [eventsLoaded, selectedEventId, selectedCenterId, range]);
 
     const handleRefresh = () => {
         analyticsCache = null;
@@ -183,9 +215,9 @@ export default function Analytics() {
 
     return (
         <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-500 text-left">
-            
+
             {/* ── HEADER COMMAND SECTION ── */}
-            <AnalyticsHeader 
+            <AnalyticsHeader
                 isPersonnel={isPersonnel}
                 assignedCenter={assignedCenter}
                 exportDropdown={exportDropdown}
@@ -199,16 +231,19 @@ export default function Analytics() {
             />
 
             {/* ── FILTER COMMAND BAR ── */}
-            <AnalyticsFilters 
+            <AnalyticsFilters
                 isPersonnel={isPersonnel}
+                selectedEventId={selectedEventId}
+                onEventChange={handleEventChange}
+                events={events}
                 selectedCenterId={selectedCenterId}
                 setSelectedCenterId={setSelectedCenterId}
                 centers={centers}
                 assignedCenter={assignedCenter}
-                startDate={startDate}
-                setStartDate={setStartDate}
-                endDate={endDate}
-                setEndDate={setEndDate}
+                range={range}
+                setRange={setRange}
+                defaultEventId={defaultSelection.eventId}
+                defaultRange={defaultSelection.range}
             />
 
             {error && (
@@ -222,7 +257,7 @@ export default function Analytics() {
                 /* ── LOADING SKELETON STATE ── */
                 <div className="space-y-6">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        {[1, 2, 3, 4].map(i => (
+                        {[1, 2, 3, 4].map((i) => (
                             <div key={i} className="h-28 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl animate-pulse" />
                         ))}
                     </div>

@@ -64,11 +64,19 @@ export function useEvacuationDetail() {
     centerId: id,
     selectedEventId,
     onMutationSuccess: async (action, data) => {
+      const unitIdsToRefresh = new Set<string | number>();
       if ((action === 'unassign' || action === 'assign') && data?.unitId) {
-        await unitsDomain.fetchAllocations(data.unitId);
-      } else if (action === 'deleteRecord' && unitsDomain.expandedUnit) {
-        await unitsDomain.fetchAllocations(unitsDomain.expandedUnit);
+        unitIdsToRefresh.add(data.unitId);
       }
+      if (unitsDomain.expandedUnit) {
+        unitIdsToRefresh.add(unitsDomain.expandedUnit);
+      }
+      if (unitsDomain.viewingUnit?.unit_id) {
+        unitIdsToRefresh.add(unitsDomain.viewingUnit.unit_id);
+      }
+      await Promise.all(
+        Array.from(unitIdsToRefresh).map((uid) => unitsDomain.fetchAllocations(uid))
+      );
     },
   });
 

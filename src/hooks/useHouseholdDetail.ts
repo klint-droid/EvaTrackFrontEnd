@@ -228,10 +228,12 @@ export const useHouseholdDetail = () => {
 
     const allActiveEvacuations = useMemo<any[]>(() => {
         if (!household) return [];
-        const evacsList = household.current_evacuations || household.currentEvacuations || [];
-        if (evacsList.length > 0) return evacsList;
-        const single = evacuationContext || household.current_evacuation || household.currentEvacuation;
-        return single ? [single] : [];
+        const rawList = household.current_evacuations || household.currentEvacuations || [];
+        const activeList = rawList.filter((e: any) => !e?.event?.ended_at);
+        if (activeList.length > 0) return activeList;
+        if (evacuationContext) return [evacuationContext];
+        const single = household.current_evacuation || household.currentEvacuation;
+        return single && !single.event?.ended_at ? [single] : [];
     }, [household, evacuationContext]);
 
     const isEvacuated = allActiveEvacuations.length > 0;

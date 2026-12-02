@@ -12,7 +12,7 @@ import { Pagination } from "../components/ui/Pagination";
 
 const UserManagement = () => {
   const [selectedUsers, setSelectedUsers] = useState([]);
-  const [viewingUser, setViewingUser] = useState(null);
+  const [viewingUserId, setViewingUserId] = useState(null);
 
   const {
     users, centers, pagination,
@@ -45,10 +45,20 @@ const UserManagement = () => {
     totalUsers, personnelCount, adminCount, assignedCount
   } = useUserManagement();
 
-  // Keep drawer in sync: re-derive from live users list after any update
-  const viewingUserFresh = viewingUser
-    ? (users.find((u) => u.user_id === viewingUser.user_id) ?? viewingUser)
+  // Single source of truth: derive open drawer user directly from live users list
+  const viewingUserFresh = viewingUserId != null
+    ? (users.find((u) => String(u.user_id) === String(viewingUserId)) ?? null)
     : null;
+
+  const setViewingUser = (userOrId) => {
+    if (userOrId == null) {
+      setViewingUserId(null);
+    } else if (typeof userOrId === "object") {
+      setViewingUserId(userOrId.user_id ?? null);
+    } else {
+      setViewingUserId(userOrId);
+    }
+  };
 
   // Resolve target user & evacuation center for confirmation modals
   const getDisplayName = (u) => {

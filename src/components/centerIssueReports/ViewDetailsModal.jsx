@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   X, ExternalLink, Wrench, HeartPulse, Shield, FileWarning, AlertTriangle,
   MapPin, Clock, Activity, CheckCircle2, ShieldCheck, ArrowRight,
-  User, Calendar, Paperclip, Hash, Sparkles, Edit3, Trash2
+  User, Calendar, Paperclip, Hash, Sparkles, Edit3, Trash2, Film, Video as VideoIcon
 } from 'lucide-react';
 
 const STATUS_OPTIONS = [
@@ -82,15 +82,41 @@ export default function ViewDetailsModal({
   handleDelete,
   openEditModal
 }) {
-  const initialStatus = typeof report?.status === 'object' ? report?.status?.status_key : report?.status || 'open';
-  const [currentStatus, setCurrentStatus] = useState(initialStatus);
-  const [prevReportId, setPrevReportId] = useState(report?.report_id);
+  const serverStatus = typeof report?.status === 'object' ? report?.status?.status_key : report?.status || 'open';
+  const [pendingStatus, setPendingStatus] = useState(null);
   const [statusChanging, setStatusChanging] = useState(false);
 
-  if (report && report.report_id !== prevReportId) {
-    setPrevReportId(report.report_id);
-    setCurrentStatus(initialStatus);
-  }
+  // Derive active status directly from live report prop; only override while an in-drawer change is in flight
+  const currentStatus =
+    pendingStatus && pendingStatus.reportId === report?.report_id
+      ? pendingStatus.status
+      : serverStatus;
+
+  const mediaList = useMemo(() => {
+    if (!report) return [];
+    if (Array.isArray(report.attachments) && report.attachments.length > 0) {
+      return report.attachments;
+    }
+    if (Array.isArray(report.attachment_urls) && report.attachment_urls.length > 0) {
+      return report.attachment_urls.map((url) => {
+        const isVid = url.toLowerCase().match(/\.(mp4|mov|avi|wmv|webm|mkv)($|\?)/i);
+        return {
+          url,
+          name: url.split('/').pop()?.split('?')[0] || 'Media attachment',
+          type: isVid ? 'video' : 'image',
+        };
+      });
+    }
+    if (report.attachment_url) {
+      const isVid = report.attachment_url.toLowerCase().match(/\.(mp4|mov|avi|wmv|webm|mkv)($|\?)/i);
+      return [{
+        url: report.attachment_url,
+        name: report.attachment_url.split('/').pop()?.split('?')[0] || 'Media attachment',
+        type: isVid ? 'video' : 'image',
+      }];
+    }
+    return [];
+  }, [report]);
 
   if (!report) return null;
 
@@ -113,10 +139,23 @@ export default function ViewDetailsModal({
   ).toUpperCase();
 
   const onStatusSelect = async (newStatus) => {
-    setCurrentStatus(newStatus);
+    const isMovingBackFromResolved =
+      (currentStatus === 'resolved' && newStatus !== 'closed' && newStatus !== 'resolved') ||
+      (currentStatus === 'closed' && newStatus !== 'closed');
+
+    if (isMovingBackFromResolved) {
+      if (handleStatusChange) await handleStatusChange(report.report_id, newStatus);
+      return;
+    }
+
+    setPendingStatus({ reportId: report.report_id, status: newStatus });
     setStatusChanging(true);
-    if (handleStatusChange) await handleStatusChange(report.report_id, newStatus);
-    setStatusChanging(false);
+    try {
+      if (handleStatusChange) await handleStatusChange(report.report_id, newStatus);
+    } finally {
+      setPendingStatus(null);
+      setStatusChanging(false);
+    }
   };
 
   return (
@@ -244,35 +283,79 @@ export default function ViewDetailsModal({
               </div>
             </div>
 
-            {/* Attachment Photo / Document */}
-            {report.attachment_url && (
-              <div className="space-y-2">
+            {/* Media Documentation: Images and Videos */}
+            {mediaList.length > 0 && (
+              <div className="space-y-2.5">
                 <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                  <Paperclip size={11} /> Attachment
+                  <Film size={11} className="text-blue-500" /> Attached Media ({mediaList.length})
                 </span>
-                <div className="border border-slate-200 dark:border-[#263047] rounded-xl overflow-hidden bg-slate-50 dark:bg-[#1e2a3d] relative group flex justify-center items-center p-2">
-                  {report.attachment_url.toLowerCase().match(/\.(jpeg|jpg|gif|png|webp)$/i) ? (
-                    <img 
-                      src={report.attachment_url} 
-                      alt="Attachment" 
-                      className="max-h-[220px] object-contain rounded-lg"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center justify-center p-6 text-slate-500 dark:text-slate-400">
-                      <Paperclip size={28} className="mb-2 opacity-50" />
-                      <span className="text-xs font-semibold">Document Attached</span>
+
+                <div className="space-y-3">
+                  {mediaList.map((media, idx) => (
+                    <div
+                      key={idx}
+                      className="border border-slate-200 dark:border-[#263047] rounded-xl overflow-hidden bg-slate-50 dark:bg-[#1e2a3d] p-2"
+                    >
+                      {media.type === 'video' ? (
+                        <div className="space-y-2">
+                          <video
+                            controls
+                            playsInline
+                            preload="metadata"
+                            src={media.url}
+                            className="w-full max-h-[260px] rounded-lg bg-black object-contain shadow-xs"
+                          />
+                          <div className="flex items-center justify-between px-1 text-[11px]">
+                            <span className="font-bold text-slate-700 dark:text-slate-200 truncate max-w-[200px]" title={media.name}>
+                              {media.name}
+                            </span>
+                            <a
+                              href={media.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-bold text-[10px]"
+                            >
+                              <span>Open in new tab</span>
+                              <ExternalLink size={11} />
+                            </a>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <div className="relative group rounded-lg overflow-hidden flex justify-center items-center bg-slate-100 dark:bg-slate-900 min-h-[120px]">
+                            <img 
+                              src={media.url} 
+                              alt={media.name || 'Attachment'} 
+                              className="max-h-[220px] w-full object-contain rounded-lg"
+                            />
+                            <a 
+                              href={media.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="absolute inset-0 bg-slate-900/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white font-bold text-xs gap-1.5"
+                            >
+                              <span>Open full size</span>
+                              <ExternalLink size={13} />
+                            </a>
+                          </div>
+                          <div className="flex items-center justify-between px-1 text-[11px]">
+                            <span className="font-bold text-slate-700 dark:text-slate-200 truncate max-w-[200px]" title={media.name}>
+                              {media.name}
+                            </span>
+                            <a
+                              href={media.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-bold text-[10px]"
+                            >
+                              <span>Open image</span>
+                              <ExternalLink size={11} />
+                            </a>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
-                  
-                  <a 
-                    href={report.attachment_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="absolute inset-0 bg-slate-900/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white font-bold text-xs gap-1.5"
-                  >
-                    <span>Open in new tab</span>
-                    <ExternalLink size={13} />
-                  </a>
+                  ))}
                 </div>
               </div>
             )}
@@ -308,7 +391,11 @@ export default function ViewDetailsModal({
         </div>
 
         {/* ── Drawer Footer Actions ── */}
-        {(canUpdateStatus || openEditModal || handleDelete) && (
+        {currentStatus !== 'closed' && (
+          (canUpdateStatus && handleStatusChange) ||
+          (openEditModal && currentStatus === 'open') ||
+          (handleDelete && currentStatus === 'open')
+        ) && (
           <div className="px-5 py-3.5 border-t border-slate-100 dark:border-[#1e2a3d] bg-slate-50/80 dark:bg-[#141b29]/80 backdrop-blur-sm">
             <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Quick Actions</p>
             <div className="flex gap-2 flex-wrap">
@@ -339,19 +426,10 @@ export default function ViewDetailsModal({
                   <ShieldCheck size={12} /> Close Issue
                 </button>
               )}
-              {canUpdateStatus && handleStatusChange && currentStatus !== 'open' && currentStatus !== 'closed' && (
-                <button
-                  type="button"
-                  onClick={() => onStatusSelect('open')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-all cursor-pointer"
-                >
-                  Re-open
-                </button>
-              )}
               {openEditModal && currentStatus === 'open' && (
                 <button
                   type="button"
-                  onClick={() => { onClose(); openEditModal(report); }}
+                  onClick={() => openEditModal(report)}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-all cursor-pointer"
                 >
                   <Edit3 size={12} /> Edit Issue

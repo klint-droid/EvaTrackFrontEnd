@@ -6,10 +6,23 @@ import { ChevronRight, Users, DoorOpen, MapPin, Maximize2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 // Helper for status config
-const getStatusConfig = (occupiedCount, capacityCount) => {
+const getStatusConfig = (occupiedCount, capacityCount, centerStatus = "active") => {
   const occupied = Number(occupiedCount) || 0;
   const capacity = Number(capacityCount) || 1;
   const percent = Math.min(Math.round((occupied / capacity) * 100), 100);
+  const isDisabled = String(centerStatus || "active").toLowerCase() === "inactive";
+
+  if (isDisabled) {
+    return {
+      statusKey: "disabled",
+      label: "Disabled",
+      colorHex: "#64748B",
+      bgClass: "bg-slate-500",
+      ringClass: "ring-slate-400",
+      percent,
+      isDisabled: true,
+    };
+  }
 
   if (percent >= 90) {
     return {
@@ -19,6 +32,7 @@ const getStatusConfig = (occupiedCount, capacityCount) => {
       bgClass: "bg-rose-500",
       ringClass: "ring-rose-400",
       percent,
+      isDisabled: false,
     };
   }
   if (percent >= 70) {
@@ -29,6 +43,7 @@ const getStatusConfig = (occupiedCount, capacityCount) => {
       bgClass: "bg-amber-500",
       ringClass: "ring-amber-400",
       percent,
+      isDisabled: false,
     };
   }
   return {
@@ -38,6 +53,7 @@ const getStatusConfig = (occupiedCount, capacityCount) => {
     bgClass: "bg-emerald-500",
     ringClass: "ring-emerald-400",
     percent,
+    isDisabled: false,
   };
 };
 
@@ -187,7 +203,7 @@ export default function EvacuationCenterMap({
           const isFocused = String(c.evacuation_center_id) === String(focusedCenterId);
           const isAssigned =
             assignedCenterId && String(c.evacuation_center_id) === String(assignedCenterId);
-          const status = getStatusConfig(c.current_occupancy, c.capacity);
+          const status = getStatusConfig(c.current_occupancy, c.capacity, c.status);
           const current = Number(c.current_occupancy) || 0;
           const max = Number(c.capacity) || 0;
 
@@ -203,20 +219,27 @@ export default function EvacuationCenterMap({
               <Tooltip direction="top" offset={[0, -14]} opacity={1}>
                 <div className="text-left font-sans">
                   <p className="text-xs font-bold text-slate-900 leading-tight">{c.name}</p>
-                  <p className="text-[10px] text-slate-500">{status.label} ({status.percent}%)</p>
+                  <p className="text-[10px] text-slate-500">
+                    {status.isDisabled ? "Disabled" : `${status.label} (${status.percent}%)`}
+                  </p>
                 </div>
               </Tooltip>
 
               <Popup className="custom-leaflet-popup">
                 <div className="p-1 min-w-[200px] text-left font-sans space-y-2">
                   <div className="border-b border-slate-100 pb-1.5">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <h4 className="text-xs font-bold text-slate-900 leading-tight">
                         {c.name}
                       </h4>
                       {isAssigned && (
                         <span className="px-1 py-0.2 text-[8px] font-black uppercase rounded bg-blue-100 text-blue-800">
                           My Station
+                        </span>
+                      )}
+                      {status.isDisabled && (
+                        <span className="px-1 py-0.2 text-[8px] font-black uppercase rounded bg-slate-200 text-slate-700">
+                          Disabled
                         </span>
                       )}
                     </div>
@@ -299,6 +322,10 @@ export default function EvacuationCenterMap({
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-rose-500" />
             <span>Critical / Full (&ge;90%)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-slate-500" />
+            <span>Disabled</span>
           </div>
         </div>
       </div>
