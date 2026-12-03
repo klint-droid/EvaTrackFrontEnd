@@ -190,7 +190,7 @@ const UserManagement = () => {
         </TableLayout>
       </div>
 
-      {/* ─── View & Update Details Inline Side Panel (Jira-Style like Issue Reports) ─── */}
+      {/* ─── View & Update Details Inline Side Panel ─── */}
       <UserDetailsDrawer
         user={viewingUserFresh}
         centers={centers}

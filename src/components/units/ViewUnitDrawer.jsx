@@ -60,7 +60,7 @@ export default function ViewUnitDrawer({
         onClick={onClose}
       />
 
-      {/* Jira-Style Inline Right Detail Panel (matches Issue Reports ViewDetailsModal) */}
+      {/* Inline Right Detail Panel */}
       <aside className="fixed inset-x-0 top-14 bottom-0 z-40 md:sticky md:top-0 md:inset-auto md:h-[calc(100vh-3.5rem)] w-full md:w-[350px] xl:w-[400px] shrink-0 bg-white dark:bg-[#0f1623] border-l border-slate-200 dark:border-[#1e2a3d] shadow-xl md:shadow-none flex flex-col animate-in slide-in-from-right duration-200 overflow-hidden text-left">
 
         {/* ── Drawer Top Bar ── */}

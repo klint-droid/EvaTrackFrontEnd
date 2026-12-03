@@ -306,9 +306,9 @@ export default function RegistrySearch({
                             >
                                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                                     <div className="flex-1 space-y-2.5">
-                                        {/* Jira Key & Title Header */}
+                                        {/* Household ID & Title Header */}
                                         <div className="flex flex-wrap items-center gap-2">
-                                            {/* Jira Issue Key Style Badge */}
+                                            {/* Household ID Badge */}
                                             <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 rounded text-[11px] font-mono font-bold">
                                                 <Home size={11} className="text-blue-500" />
                                                 {h.household_id}
@@ -318,7 +318,7 @@ export default function RegistrySearch({
                                                 {h.household_name}
                                             </h4>
 
-                                            {/* Jira Status Lozenge */}
+                                            {/* Evacuation Status Badge */}
                                             <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wide border ${prog.badgeClass}`}>
                                                 <span className={`w-1.5 h-1.5 rounded-full ${prog.dotClass}`} />
                                                 {prog.label}
@@ -351,7 +351,7 @@ export default function RegistrySearch({
                                             </div>
                                         )}
 
-                                        {/* Metadata Chips (Jira Info Bar) */}
+                                        {/* Metadata Chips */}
                                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
                                             <span className="inline-flex items-center gap-1.5">
                                                 <User size={13} className="text-slate-400" />
@@ -379,7 +379,7 @@ export default function RegistrySearch({
                                         </div>
                                     </div>
 
-                                    {/* Jira-Style Action Button */}
+                                    {/* Verify Action Button */}
                                     <div className="sm:self-center self-start pt-1 sm:pt-0">
                                         <button
                                             type="button"

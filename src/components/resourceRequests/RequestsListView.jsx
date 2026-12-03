@@ -51,7 +51,7 @@ const formatTimeAgo = (dateString) => {
   return `${Math.floor(diff / 86400)}d ago`;
 };
 
-export default function JiraListView({
+export default function RequestsListView({
   requests = [],
   loading = false,
   handleDelete,

@@ -379,7 +379,7 @@ export default function EvacuationAlerts() {
 
             </div>
 
-            {/* ─── View & Update Details Inline Side Panel (Jira-Style Drawer) ─── */}
+            {/* ─── View & Update Details Inline Side Panel ─── */}
             <AlertDetailModal
                 notifId={detailId}
                 onClose={() => setDetailId(null)}

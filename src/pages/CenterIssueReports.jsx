@@ -243,7 +243,7 @@ export default function CenterIssueReports() {
           </div>
         </div>
 
-        {/* ─── Jira-Style Filter Toolbar ─── */}
+        {/* ─── Center Issues Filter Toolbar ─── */}
         <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2">
 
           {/* Search Input */}
@@ -443,7 +443,7 @@ export default function CenterIssueReports() {
       )}
       </div>
 
-      {/* ─── View & Update Details Inline Side Panel (Jira-Style) ─── */}
+      {/* ─── View & Update Details Inline Side Panel ─── */}
       <ViewDetailsModal
         report={activeViewingReport}
         onClose={() => setViewingReport(null)}

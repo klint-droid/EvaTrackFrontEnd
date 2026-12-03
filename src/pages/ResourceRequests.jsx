@@ -4,7 +4,7 @@ import {
   Search, Building2,
   RefreshCw, AlertTriangle, MapPin, Layers, ChevronDown, X
 } from 'lucide-react';
-import JiraListView from '../components/resourceRequests/JiraListView';
+import RequestsListView from '../components/resourceRequests/RequestsListView';
 import RequestModal from '../components/resourceRequests/RequestModal';
 import KanbanBoard from '../components/resourceRequests/KanbanBoard';
 import { useResourceRequests } from '../hooks/useResourceRequests';
@@ -235,7 +235,7 @@ export default function ResourceRequests() {
           </div>
         </div>
 
-        {/* ─── Jira-Style Filter Toolbar ─── */}
+        {/* ─── Resource Requests Filter Toolbar ─── */}
         <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2">
 
           {/* Search Input */}
@@ -368,7 +368,7 @@ export default function ResourceRequests() {
         </div>
       ) : (
         <div className="animate-in fade-in duration-200">
-          <JiraListView
+          <RequestsListView
             requests={filteredRequests}
             loading={loading}
             canUpdateStatus={canUpdateStatus}
@@ -382,7 +382,7 @@ export default function ResourceRequests() {
       )}
       </div>
 
-      {/* ─── View & Update Details Inline Side Panel (Jira-Style) ─── */}
+      {/* ─── View & Update Details Inline Side Panel ─── */}
       <ViewRequestDetailsModal 
         request={activeViewingRequest}
         onClose={() => setViewingRequest(null)}
