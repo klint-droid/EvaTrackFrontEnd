@@ -4,6 +4,10 @@ import {
     AlertCircle, UserPlus, Plus, Loader2, Info, Users, Phone, UserCheck,
     Trash2, Calendar, ShieldCheck, X
 } from "lucide-react";
+import {
+    getAgeInfo as computeAgeInfo,
+    isMaleGender as checkIsMaleGender,
+} from "../../utils/memberDemographics";
 
 export default function ManualEntry({
     isOpen,
@@ -40,26 +44,8 @@ export default function ManualEntry({
 
     if (!isOpen) return null;
 
-    // Helper to calculate age and category
-    const getAgeInfo = (birthDate) => {
-        if (!birthDate) return null;
-        const age = calculateAge ? calculateAge(birthDate) : null;
-        if (age === null || age === "—" || isNaN(age)) return null;
-        return {
-            age,
-            isSenior: age >= 60,
-            isChild: age < 18
-        };
-    };
-
-    const isMaleGender = (genderId) => {
-        if (!genderId) return false;
-        const matched = genders.find((g) => String(g.id) === String(genderId));
-        if (matched) {
-            return /^male$/i.test(String(matched.label || matched.key || "").trim());
-        }
-        return String(genderId) === "1";
-    };
+    const getAgeInfo = (birthDate) => computeAgeInfo(birthDate, calculateAge);
+    const isMaleGender = (genderId) => checkIsMaleGender(genderId, genders);
 
     return createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5">

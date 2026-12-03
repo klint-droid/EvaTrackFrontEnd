@@ -2,6 +2,14 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Loader2, User, Users, ShieldAlert, Check, UserPlus, UserCheck } from 'lucide-react';
 import { getLookups } from '../../api/lookups/getLookups';
+import {
+    calculateAgeFromBirthDate,
+    isChildGroup,
+    isMaleGender,
+    isPregnantGroup,
+    isSeniorGroup,
+    syncVulnerableGroupIds,
+} from '../../utils/memberDemographics';
 
 const EMPTY_FORM = {
     first_name: '',
@@ -13,28 +21,6 @@ const EMPTY_FORM = {
     civil_status_id: '',
     vulnerable_group_ids: [],
 };
-
-const calculateAgeFromBirthDate = (birthDate) => {
-    if (!birthDate) return null;
-    const dob = new Date(birthDate);
-    if (Number.isNaN(dob.getTime())) return null;
-    const today = new Date();
-    let age = today.getFullYear() - dob.getFullYear();
-    const monthDiff = today.getMonth() - dob.getMonth();
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
-        age--;
-    }
-    return age >= 0 ? age : null;
-};
-
-const isSeniorGroup = (v) =>
-    Number(v.id) === 1 || /elderly|senior/i.test(`${v.key || ''} ${v.label || ''}`);
-
-const isChildGroup = (v) =>
-    Number(v.id) === 2 || /child|minor/i.test(`${v.key || ''} ${v.label || ''}`);
-
-const isPregnantGroup = (v) =>
-    Number(v.id) === 4 || /pregnant/i.test(`${v.key || ''} ${v.label || ''}`);
 
 export default function MemberModal({ open, onClose, onSave, editingMember }) {
     const [form, setForm] = useState(EMPTY_FORM);
@@ -82,30 +68,19 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
     const computedAge = calculateAgeFromBirthDate(form.birth_date);
     const isSenior = computedAge !== null && computedAge >= 60;
     const isChild = computedAge !== null && computedAge < 18;
-    const selectedGender = lookups?.genders?.find((g) => String(g.id) === String(form.gender_id));
-    const isMale = selectedGender
-        ? /^male$/i.test(String(selectedGender.label || selectedGender.key || '').trim())
-        : String(form.gender_id) === '1';
+    const isMale = isMaleGender(form.gender_id, lookups?.genders);
 
     // Auto-sync Child (<18), Senior (60+), and clear Pregnant when Male
     useEffect(() => {
         const groups = lookups?.vulnerable_groups;
         if (!groups?.length) return;
 
-        const seniorGroup = groups.find(isSeniorGroup);
-        const childGroup = groups.find(isChildGroup);
-        const pregnantGroup = groups.find(isPregnantGroup);
-
         setForm(prev => {
-            let nextIds = prev.vulnerable_group_ids.filter(
-                id =>
-                    id !== seniorGroup?.id &&
-                    id !== childGroup?.id &&
-                    !(isMale && id === pregnantGroup?.id)
-            );
-            if (isSenior && seniorGroup) nextIds = [...nextIds, seniorGroup.id];
-            if (isChild && childGroup) nextIds = [...nextIds, childGroup.id];
-
+            const nextIds = syncVulnerableGroupIds(prev.vulnerable_group_ids, groups, {
+                isSenior,
+                isChild,
+                isMale,
+            });
             const unchanged =
                 nextIds.length === prev.vulnerable_group_ids.length &&
                 nextIds.every((id, i) => id === prev.vulnerable_group_ids[i]);
