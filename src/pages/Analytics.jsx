@@ -12,6 +12,7 @@ import DemographicPanel from "../components/analytics/DemographicPanel";
 import CenterPerformance from "../components/analytics/CenterPerformance";
 import ResourceRequestsAnalytics from "../components/analytics/ResourceRequestsAnalytics";
 import CenterIssuesAnalytics from "../components/analytics/CenterIssuesAnalytics";
+import BroadcastAnalytics from "../components/analytics/BroadcastAnalytics";
 import { useUserStore } from "../store/useUserStore";
 import { useAlert } from "../context/AlertContext";
 
@@ -286,6 +287,9 @@ export default function Analytics() {
 
                     {/* ── 6. CENTER CONDITION & ISSUE HEALTH ── */}
                     <CenterIssuesAnalytics analytics={analytics} />
+
+                    {/* ── 7. EMERGENCY BROADCASTS & ALERT DELIVERY ── */}
+                    <BroadcastAnalytics analytics={analytics} />
 
                 </div>
             ) : (

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   X, User, Phone, Mail, MapPin, Shield, Hash,
-  Building2, Edit3, Trash2, CheckCircle2, Loader2, Clock, Sparkles
+  Building2, Edit3, Archive, RotateCcw, CheckCircle2, Loader2, Clock
 } from "lucide-react";
 
 /* ── Small labelled field (matches Issue Reports ViewDetailsModal) ── */
@@ -35,9 +35,11 @@ export default function UserDetailsDrawer({
   onClose,
   canEdit,
   canDelete,
+  canRestore,
   canAssign,
   onEdit,
   onDelete,
+  onRestore,
   triggerAssignCenter,
   assigningUserId,
   assignConfirmOpen,
@@ -68,9 +70,11 @@ export default function UserDetailsDrawer({
     (c) => String(c.evacuation_center_id) === String(user.assigned_center_id)
   );
 
-  const allowEdit = Boolean(canEdit && canEdit(user));
-  const allowDelete = Boolean(canDelete && canDelete(user));
-  const allowAssign = Boolean(canAssign && canAssign(user));
+  const isArchived = Boolean(user.is_archived);
+  const allowEdit = Boolean(!isArchived && canEdit && canEdit(user));
+  const allowDelete = Boolean(!isArchived && canDelete && canDelete(user));
+  const allowRestore = Boolean(isArchived && canRestore && canRestore(user));
+  const allowAssign = Boolean(!isArchived && canAssign && canAssign(user));
 
   return (
     <>
@@ -131,7 +135,13 @@ export default function UserDetailsDrawer({
                     {getRoleLabel(user.role)}
                   </span>
 
-                  {user.role === "evac_personnel" && (
+                  {isArchived && (
+                    <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wide rounded-md border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-400/40">
+                      Archived
+                    </span>
+                  )}
+
+                  {!isArchived && user.role === "evac_personnel" && (
                     <span
                       className={`px-2 py-0.5 text-[10px] font-black uppercase tracking-wide rounded-md border ${
                         assignedCenter
@@ -306,7 +316,7 @@ export default function UserDetailsDrawer({
         </div>
 
         {/* ── Drawer Footer Actions ── */}
-        {(allowEdit || allowDelete) && (
+        {(allowEdit || allowDelete || allowRestore) && (
           <div className="px-5 py-3.5 border-t border-slate-100 dark:border-[#1e2a3d] bg-slate-50/80 dark:bg-[#141b29]/80 backdrop-blur-sm">
             <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
               Quick Actions
@@ -316,7 +326,7 @@ export default function UserDetailsDrawer({
                 <button
                   type="button"
                   onClick={() => onEdit(user)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-xs"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-xs cursor-pointer"
                 >
                   <Edit3 size={12} /> Edit Personnel
                 </button>
@@ -325,9 +335,18 @@ export default function UserDetailsDrawer({
                 <button
                   type="button"
                   onClick={() => { onClose(); onDelete(user.user_id); }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-all"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-amber-300 dark:border-amber-800/60 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-all cursor-pointer"
                 >
-                  <Trash2 size={12} /> Delete
+                  <Archive size={12} /> Archive
+                </button>
+              )}
+              {allowRestore && (
+                <button
+                  type="button"
+                  onClick={() => { onClose(); onRestore(user.user_id); }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-xs cursor-pointer"
+                >
+                  <RotateCcw size={12} /> Restore Account
                 </button>
               )}
             </div>

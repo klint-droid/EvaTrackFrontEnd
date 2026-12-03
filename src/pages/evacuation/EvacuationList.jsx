@@ -378,12 +378,17 @@ export default function EvacuationList() {
                   const max        = Number(c.capacity) || 0;
                   const percent    = max ? Math.min(100, (current / max) * 100) : 0;
                   const isAssigned = assignedCenterId && String(c.evacuation_center_id) === String(assignedCenterId);
+                  const isDisabled = String(c.status || "active").toLowerCase() === "inactive";
 
                   return (
                     <TableRow
                       key={c.evacuation_center_id}
-                      onClick={() => navigate(`/evacuation-centers/${c.evacuation_center_id}`)}
-                      className="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group"
+                      onClick={isDisabled ? undefined : () => navigate(`/evacuation-centers/${c.evacuation_center_id}`)}
+                      className={
+                        isDisabled
+                          ? "cursor-not-allowed opacity-70 bg-slate-50/50 dark:bg-slate-900/40 transition-colors"
+                          : "cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group"
+                      }
                     >
                       <TableCell>
                         <div className="flex items-center gap-2.5">
@@ -460,20 +465,20 @@ export default function EvacuationList() {
 
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <RowMenu
-                          onView={() => navigate(`/evacuation-centers/${c.evacuation_center_id}`)}
+                          onView={isDisabled ? undefined : () => navigate(`/evacuation-centers/${c.evacuation_center_id}`)}
                           actions={[
-                            ...(canEdit ? [{ label: "Assign Personnel", onClick: () => setAssigningCenter(c) }] : []),
+                            ...(!isDisabled && canEdit ? [{ label: "Assign Personnel", onClick: () => setAssigningCenter(c) }] : []),
                             ...(canDelete
                               ? [
                                   {
-                                    label: String(c.status || "active").toLowerCase() === "inactive" ? "Enable Center" : "Disable Center",
-                                    danger: String(c.status || "active").toLowerCase() !== "inactive",
+                                    label: isDisabled ? "Enable Center" : "Disable Center",
+                                    danger: !isDisabled,
                                     onClick: () => triggerToggleStatus(c),
                                   },
                                 ]
                               : []),
                           ]}
-                          onEdit={canEdit ? () => { setSelected(c); setModalOpen(true); } : undefined}
+                          onEdit={!isDisabled && canEdit ? () => { setSelected(c); setModalOpen(true); } : undefined}
                         />
                       </TableCell>
                     </TableRow>

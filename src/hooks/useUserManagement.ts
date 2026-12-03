@@ -4,6 +4,7 @@ import { getUsers } from "../api/users/getUsers";
 import { createUser } from "../api/users/createUser";
 import { updateUser } from "../api/users/updateUser";
 import { deleteUser as deleteUserAPI } from "../api/users/deleteUser";
+import { restoreUser as restoreUserAPI } from "../api/users/restoreUser";
 import { assignCenter } from "../api/users/assignCenter";
 import { getCenters } from "../api/evacuation/getCenters";
 import { useUserStore } from "../store/useUserStore";
@@ -32,6 +33,7 @@ export const useUserManagement = () => {
   const [page, setPage] = useState<number>(1);
   const [search, setSearchState] = useState<string>("");
   const [roleFilter, setRoleFilterState] = useState<string>("");
+  const [statusTab, setStatusTabState] = useState<"active" | "archived">("active");
 
   const setSearch = (s: string | ((prev: string) => string)) => {
     setPage(1);
@@ -43,11 +45,17 @@ export const useUserManagement = () => {
     setRoleFilterState(r);
   };
 
+  const setStatusTab = (next: "active" | "archived") => {
+    setPage(1);
+    setStatusTabState(next);
+  };
+
   const [editingUser, setEditingUser] = useState<any>(null);
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
   const [assigningUserId, setAssigningUserId] = useState<string | number | null>(null);
 
   const [deleteConfirmState, setDeleteConfirmState] = useState<{ isOpen: boolean; userId: any; isLoading: boolean }>({ isOpen: false, userId: null, isLoading: false });
+  const [restoreConfirmState, setRestoreConfirmState] = useState<{ isOpen: boolean; userId: any; isLoading: boolean }>({ isOpen: false, userId: null, isLoading: false });
   const [createConfirmState, setCreateConfirmState] = useState<{ isOpen: boolean; isLoading: boolean }>({ isOpen: false, isLoading: false });
   const [updateConfirmState, setUpdateConfirmState] = useState<{ isOpen: boolean; isLoading: boolean }>({ isOpen: false, isLoading: false });
   const [assignConfirmState, setAssignConfirmState] = useState<{ isOpen: boolean; userId: any; centerId: any; isLoading: boolean }>({ isOpen: false, userId: null, centerId: null, isLoading: false });
@@ -73,18 +81,29 @@ export const useUserManagement = () => {
   const isSuperAdminUser: boolean = currentUser?.role === "super_admin";
 
   const canEdit = (targetUser: any): boolean => {
+    if (targetUser?.is_archived) return false;
     if (isSuperAdminUser) return true;
     if (isAdminUser) return targetUser.role !== "super_admin";
     return false;
   };
 
   const canDelete = (targetUser: any): boolean => {
+    if (targetUser?.is_archived) return false;
+    if (targetUser?.user_id === currentUser?.user_id) return false;
+    if (isSuperAdminUser) return true;
+    if (isAdminUser) return targetUser.role === "evac_personnel";
+    return false;
+  };
+
+  const canRestore = (targetUser: any): boolean => {
+    if (!targetUser?.is_archived) return false;
     if (isSuperAdminUser) return true;
     if (isAdminUser) return targetUser.role === "evac_personnel";
     return false;
   };
 
   const canAssign = (targetUser: any): boolean => {
+    if (targetUser?.is_archived) return false;
     if(targetUser.role !== "evac_personnel") return false;
     if(isSuperAdminUser) return true;
     if(isAdminUser) return true;
@@ -106,9 +125,9 @@ export const useUserManagement = () => {
     data: usersResponse = { data: [] } as any,
     isLoading: loading,
   } = useQuery({
-    queryKey: ['users', page, search, roleFilter],
+    queryKey: ['users', page, search, roleFilter, statusTab],
     queryFn: async () => {
-      const res = await getUsers(page, search, roleFilter);
+      const res = await getUsers(page, search, roleFilter, statusTab);
       return res;
     },
     placeholderData: keepPreviousData,
@@ -267,7 +286,7 @@ export const useUserManagement = () => {
       setDeleteConfirmState({ isOpen: false, userId: null, isLoading: false });
     },
     onError: (err: any) => {
-      showAlert(err.response?.data?.message || "Delete Failed", "Error", "danger");
+      showAlert(err.response?.data?.message || "Archive Failed", "Error", "danger");
       setDeleteConfirmState(prev => ({ ...prev, isLoading: false }));
     }
   });
@@ -281,6 +300,39 @@ export const useUserManagement = () => {
     if (!id) return;
     setDeleteConfirmState((prev) => ({ ...prev, isLoading: true }));
     await deleteUserMutation.mutateAsync(id);
+  };
+
+  // Restore Archived User Mutation
+  const restoreUserMutation = useMutation({
+    mutationFn: async (id: string | number) => {
+      return await restoreUserAPI(String(id));
+    },
+    onSuccess: (_res, id) => {
+      queryClient.setQueriesData({ queryKey: ['users'] }, (old: any) => {
+        if (!old?.data || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.filter((u: any) => String(u.user_id) !== String(id)),
+        };
+      });
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      setRestoreConfirmState({ isOpen: false, userId: null, isLoading: false });
+    },
+    onError: (err: any) => {
+      showAlert(err.response?.data?.message || "Restore Failed", "Error", "danger");
+      setRestoreConfirmState((prev) => ({ ...prev, isLoading: false }));
+    }
+  });
+
+  const triggerRestoreUser = (id: string | number) => {
+    setRestoreConfirmState({ isOpen: true, userId: id, isLoading: false });
+  };
+
+  const handleRestoreUser = async () => {
+    const id = restoreConfirmState.userId;
+    if (!id) return;
+    setRestoreConfirmState((prev) => ({ ...prev, isLoading: true }));
+    await restoreUserMutation.mutateAsync(id);
   };
 
   // Assign Center Mutation
@@ -356,7 +408,9 @@ export const useUserManagement = () => {
     return num.replace(/^0/, "+63");
   };
 
-  const totalUsers = pagination.total || users.length;
+  const totalUsers = pagination.total ?? users.length;
+  const activeCount = pagination?.counts?.active ?? (statusTab === "active" ? totalUsers : 0);
+  const archivedCount = pagination?.counts?.archived ?? (statusTab === "archived" ? totalUsers : 0);
   const personnelCount = users.filter((u: any) => u.role === "evac_personnel").length;
   const adminCount = users.filter((u: any) => u.role === "evac_admin" || u.role === "super_admin").length;
   const assignedCount = users.filter((u: any) => u.role === "evac_personnel" && u.assigned_center_id).length;
@@ -369,8 +423,12 @@ export const useUserManagement = () => {
     showCreateModal, setShowCreateModal,
     assigningUserId,
     loading,
-    
+
+    statusTab, setStatusTab,
+    activeCount, archivedCount,
+
     deleteConfirmState, setDeleteConfirmState,
+    restoreConfirmState, setRestoreConfirmState,
     createConfirmState, setCreateConfirmState,
     updateConfirmState, setUpdateConfirmState,
     assignConfirmState, setAssignConfirmState,
@@ -383,12 +441,13 @@ export const useUserManagement = () => {
     
     isAdminUser, isSuperAdminUser,
     
-    canEdit, canDelete, canAssign,
+    canEdit, canDelete, canRestore, canAssign,
     
     fetchUsers, loadCenters,
     triggerCreateUser, handleCreateUser,
     triggerUpdateUser, handleUpdateUser,
     triggerDeleteUser, handleDeleteUser,
+    triggerRestoreUser, handleRestoreUser,
     triggerAssignCenter, handleAssignCenter,
     
     getRoleBadge, getRoleLabel, formatPhone,

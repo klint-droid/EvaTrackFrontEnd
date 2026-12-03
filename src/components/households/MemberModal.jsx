@@ -14,6 +14,28 @@ const EMPTY_FORM = {
     vulnerable_group_ids: [],
 };
 
+const calculateAgeFromBirthDate = (birthDate) => {
+    if (!birthDate) return null;
+    const dob = new Date(birthDate);
+    if (Number.isNaN(dob.getTime())) return null;
+    const today = new Date();
+    let age = today.getFullYear() - dob.getFullYear();
+    const monthDiff = today.getMonth() - dob.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+        age--;
+    }
+    return age >= 0 ? age : null;
+};
+
+const isSeniorGroup = (v) =>
+    Number(v.id) === 1 || /elderly|senior/i.test(`${v.key || ''} ${v.label || ''}`);
+
+const isChildGroup = (v) =>
+    Number(v.id) === 2 || /child|minor/i.test(`${v.key || ''} ${v.label || ''}`);
+
+const isPregnantGroup = (v) =>
+    Number(v.id) === 4 || /pregnant/i.test(`${v.key || ''} ${v.label || ''}`);
+
 export default function MemberModal({ open, onClose, onSave, editingMember }) {
     const [form, setForm] = useState(EMPTY_FORM);
     const [lookups, setLookups] = useState(null);
@@ -57,7 +79,44 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
         setError(null);
     }, [editingMember, open]);
 
-    const handleVulnerableToggle = (id) => {
+    const computedAge = calculateAgeFromBirthDate(form.birth_date);
+    const isSenior = computedAge !== null && computedAge >= 60;
+    const isChild = computedAge !== null && computedAge < 18;
+    const selectedGender = lookups?.genders?.find((g) => String(g.id) === String(form.gender_id));
+    const isMale = selectedGender
+        ? /^male$/i.test(String(selectedGender.label || selectedGender.key || '').trim())
+        : String(form.gender_id) === '1';
+
+    // Auto-sync Child (<18), Senior (60+), and clear Pregnant when Male
+    useEffect(() => {
+        const groups = lookups?.vulnerable_groups;
+        if (!groups?.length) return;
+
+        const seniorGroup = groups.find(isSeniorGroup);
+        const childGroup = groups.find(isChildGroup);
+        const pregnantGroup = groups.find(isPregnantGroup);
+
+        setForm(prev => {
+            let nextIds = prev.vulnerable_group_ids.filter(
+                id =>
+                    id !== seniorGroup?.id &&
+                    id !== childGroup?.id &&
+                    !(isMale && id === pregnantGroup?.id)
+            );
+            if (isSenior && seniorGroup) nextIds = [...nextIds, seniorGroup.id];
+            if (isChild && childGroup) nextIds = [...nextIds, childGroup.id];
+
+            const unchanged =
+                nextIds.length === prev.vulnerable_group_ids.length &&
+                nextIds.every((id, i) => id === prev.vulnerable_group_ids[i]);
+            return unchanged ? prev : { ...prev, vulnerable_group_ids: nextIds };
+        });
+    }, [form.birth_date, form.gender_id, lookups, isSenior, isChild, isMale]);
+
+    const handleVulnerableToggle = (group) => {
+        if (isSeniorGroup(group) || isChildGroup(group)) return;
+        if (isMale && isPregnantGroup(group)) return;
+        const id = group.id;
         setForm(prev => ({
             ...prev,
             vulnerable_group_ids: prev.vulnerable_group_ids.includes(id)
@@ -277,16 +336,31 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
 
                                 <div className="flex flex-wrap gap-2 pt-1">
                                     {lookups?.vulnerable_groups?.map(v => {
-                                        const checked = form.vulnerable_group_ids.includes(v.id);
+                                        const isAgeAuto = isSeniorGroup(v) || isChildGroup(v);
+                                        const isDisabledByGender = isMale && isPregnantGroup(v);
+                                        const isDisabled = isAgeAuto || isDisabledByGender;
+                                        const checked = !isDisabledByGender && form.vulnerable_group_ids.includes(v.id);
                                         return (
                                             <button
                                                 key={v.id}
                                                 type="button"
-                                                onClick={() => handleVulnerableToggle(v.id)}
-                                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl border transition-all cursor-pointer ${
-                                                    checked
-                                                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/20'
-                                                        : 'bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/20'
+                                                disabled={isDisabled}
+                                                title={
+                                                    isAgeAuto
+                                                        ? 'Automatically determined from Birth Date'
+                                                        : isDisabledByGender
+                                                        ? 'Not applicable for Male'
+                                                        : undefined
+                                                }
+                                                onClick={() => handleVulnerableToggle(v)}
+                                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl border transition-all ${
+                                                    isDisabled
+                                                        ? checked
+                                                            ? 'bg-blue-600/90 text-white border-blue-600 shadow-sm cursor-not-allowed opacity-90'
+                                                            : 'bg-slate-100 dark:bg-slate-800/30 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800 cursor-not-allowed opacity-65'
+                                                        : checked
+                                                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/20 cursor-pointer'
+                                                        : 'bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/20 cursor-pointer'
                                                 }`}
                                             >
                                                 {checked ? (
@@ -295,6 +369,9 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                                                     <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
                                                 )}
                                                 <span>{v.label}</span>
+                                                {isAgeAuto && (
+                                                    <span className="text-[10px] font-semibold opacity-80">(Auto)</span>
+                                                )}
                                             </button>
                                         );
                                     })}

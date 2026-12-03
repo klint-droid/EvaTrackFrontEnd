@@ -7,7 +7,7 @@ import UserDetailsDrawer from "../components/userManagement/UserDetailsDrawer";
 import UserModal from "../components/userManagement/UserModal";
 import { useUserManagement } from "../hooks/useUserManagement";
 import { TableLayout } from "../components/ui/TableLayout";
-import { BulkActionBar } from "../components/ui/BulkActionBar";
+import { TableTabs } from "../components/ui/TableTabs";
 import { Pagination } from "../components/ui/Pagination";
 
 const UserManagement = () => {
@@ -20,7 +20,11 @@ const UserManagement = () => {
     showCreateModal, setShowCreateModal,
     assigningUserId, loading,
 
+    statusTab, setStatusTab,
+    activeCount, archivedCount,
+
     deleteConfirmState, setDeleteConfirmState,
+    restoreConfirmState, setRestoreConfirmState,
     createConfirmState, setCreateConfirmState,
     updateConfirmState, setUpdateConfirmState,
     assignConfirmState, setAssignConfirmState,
@@ -32,12 +36,13 @@ const UserManagement = () => {
 
     isSuperAdminUser,
 
-    canEdit, canDelete, canAssign,
+    canEdit, canDelete, canRestore, canAssign,
 
     fetchUsers,
     triggerCreateUser, handleCreateUser,
     triggerUpdateUser, handleUpdateUser,
     triggerDeleteUser, handleDeleteUser,
+    triggerRestoreUser, handleRestoreUser,
     triggerAssignCenter, handleAssignCenter,
 
     getRoleBadge, getRoleLabel, formatPhone,
@@ -85,6 +90,30 @@ const UserManagement = () => {
       : null);
   const deletingUserName = deletingUser ? getDisplayName(deletingUser) : null;
 
+  const restoringUser =
+    users.find((u) => String(u.user_id) === String(restoreConfirmState.userId)) ||
+    (viewingUserFresh && String(viewingUserFresh.user_id) === String(restoreConfirmState.userId)
+      ? viewingUserFresh
+      : null);
+  const restoringUserName = restoringUser ? getDisplayName(restoringUser) : null;
+
+  const isArchivedTab = statusTab === "archived";
+
+  const statusTabs = (
+    <TableTabs
+      tabs={[
+        { key: "active", label: "Active Personnel", count: activeCount },
+        { key: "archived", label: "Archived", count: archivedCount },
+      ]}
+      activeTab={statusTab}
+      onChange={(nextTab) => {
+        setStatusTab(nextTab);
+        setSelectedUsers([]);
+        setViewingUser(null);
+      }}
+    />
+  );
+
   const newUserCenter = centers.find(
     (c) => String(c.evacuation_center_id) === String(newUser.assigned_center_id)
   );
@@ -124,27 +153,12 @@ const UserManagement = () => {
           viewingUserFresh ? "max-w-none" : "max-w-6xl mx-auto"
         }`}
       >
-        {selectedUsers.length > 0 && (
-          <BulkActionBar
-            selectedCount={selectedUsers.length}
-            onClear={() => setSelectedUsers([])}
-            onDelete={() => {
-              selectedUsers.forEach((id) => triggerDeleteUser(id));
-              setSelectedUsers([]);
-            }}
-          />
-        )}
-
         <TableLayout
           title="User Management"
-          badgeText={`${totalEntries} Personnel`}
-          subtitle="Manage system accounts, roles, and station assignments"
-          selectedCount={selectedUsers.length}
-          onDeleteSelected={() => {
-            selectedUsers.forEach((id) => triggerDeleteUser(id));
-            setSelectedUsers([]);
-          }}
-          onAdd={isSuperAdminUser ? () => setShowCreateModal(true) : undefined}
+          badgeText={isArchivedTab ? `${archivedCount} Archived` : `${activeCount} Active`}
+          subtitle="Manage system accounts, roles, station assignments, and archived personnel"
+          tabs={statusTabs}
+          onAdd={isSuperAdminUser && !isArchivedTab ? () => setShowCreateModal(true) : undefined}
           addLabel="Add Personnel"
           stats={stats}
           pagination={paginationComponent}
@@ -155,11 +169,14 @@ const UserManagement = () => {
             centers={centers}
             pagination={pagination}
             fetchUsers={fetchUsers}
+            isArchivedTab={isArchivedTab}
             canEdit={canEdit}
             canDelete={canDelete}
+            canRestore={canRestore}
             canAssign={canAssign}
             setEditingUser={setEditingUser}
             triggerDeleteUser={triggerDeleteUser}
+            triggerRestoreUser={triggerRestoreUser}
             triggerAssignCenter={triggerAssignCenter}
             assigningUserId={assigningUserId}
             formatPhone={formatPhone}
@@ -180,11 +197,16 @@ const UserManagement = () => {
         onClose={() => setViewingUser(null)}
         canEdit={canEdit}
         canDelete={canDelete}
+        canRestore={canRestore}
         canAssign={canAssign}
         onEdit={(user) => setEditingUser(user)}
         onDelete={(id) => {
           setViewingUser(null);
           triggerDeleteUser(id);
+        }}
+        onRestore={(id) => {
+          setViewingUser(null);
+          triggerRestoreUser(id);
         }}
         triggerAssignCenter={triggerAssignCenter}
         assigningUserId={assigningUserId}
@@ -219,26 +241,48 @@ const UserManagement = () => {
         onConfirm={triggerUpdateUser}
       />
 
-      {/* ─── Delete Confirmation ─── */}
+      {/* ─── Archive Confirmation ─── */}
       <AlertConfirmModal
         isOpen={deleteConfirmState.isOpen}
-        title="Delete Personnel Account"
-        subtitle="Permanent account removal"
+        title="Archive Personnel Account"
+        subtitle="Revoke access while preserving audit history"
         message={
           <>
-            Are you sure you want to delete{" "}
+            Are you sure you want to archive{" "}
             <span className="font-black text-slate-900 dark:text-white">
               {deletingUserName || "this personnel"}
             </span>
-            &apos;s account? This action is permanent and will immediately terminate their system access and shelter credentials.
+            &apos;s account? They will be logged out immediately and unassigned from any evacuation center, while all historical records remain intact. You can restore this account anytime from the <strong>Archived</strong> tab.
           </>
         }
-        confirmText="Delete Account"
+        confirmText="Archive Account"
         cancelText="Cancel"
-        type="danger"
+        type="warning"
         isLoading={deleteConfirmState.isLoading}
         onConfirm={handleDeleteUser}
         onClose={() => setDeleteConfirmState({ isOpen: false, userId: null, isLoading: false })}
+      />
+
+      {/* ─── Restore Confirmation ─── */}
+      <AlertConfirmModal
+        isOpen={restoreConfirmState.isOpen}
+        title="Restore Personnel Account"
+        subtitle="Re-activate archived account"
+        message={
+          <>
+            Are you sure you want to restore{" "}
+            <span className="font-black text-slate-900 dark:text-white">
+              {restoringUserName || "this personnel"}
+            </span>
+            &apos;s account? They will regain system login access and appear under <strong>Active Personnel</strong>.
+          </>
+        }
+        confirmText="Restore Account"
+        cancelText="Cancel"
+        type="success"
+        isLoading={restoreConfirmState.isLoading}
+        onConfirm={handleRestoreUser}
+        onClose={() => setRestoreConfirmState({ isOpen: false, userId: null, isLoading: false })}
       />
 
       {/* ─── Create Confirmation ─── */}

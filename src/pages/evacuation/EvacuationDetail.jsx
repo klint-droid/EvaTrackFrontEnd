@@ -156,6 +156,19 @@ export default function EvacuationDetail() {
         );
     }
 
+    if (String(center.status || 'active').toLowerCase() === 'inactive') {
+        return (
+            <div className="max-w-6xl mx-auto p-4 sm:p-6">
+                <ResourceNotFound
+                    title="Evacuation Center Disabled"
+                    message={`${center.name || 'This evacuation center'} is currently disabled. Enable it from the Evacuation Centers list to access its details and manage operations.`}
+                    backUrl="/evacuation-centers"
+                    backLabel="Back to Evacuation Centers"
+                />
+            </div>
+        );
+    }
+
     return (
         <div className="flex items-start min-h-[calc(100vh-3.5rem)] font-sans text-left relative">
             {/* ─── Left Column: Main Content (shifts left when detail panel is open) ─── */}

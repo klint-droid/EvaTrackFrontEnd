@@ -277,13 +277,23 @@ export default function EvacuationCenterMap({
                   </div>
 
                   {/* Manage Button */}
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/evacuation-centers/${c.evacuation_center_id}`)}
-                    className="w-full mt-2 py-1.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 shadow-sm transition-colors cursor-pointer"
-                  >
-                    Manage Station <ChevronRight size={13} />
-                  </button>
+                  {status.isDisabled ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="w-full mt-2 py-1.5 px-3 bg-slate-200 text-slate-500 rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-not-allowed"
+                    >
+                      Center Disabled
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/evacuation-centers/${c.evacuation_center_id}`)}
+                      className="w-full mt-2 py-1.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 shadow-sm transition-colors cursor-pointer"
+                    >
+                      Manage Station <ChevronRight size={13} />
+                    </button>
+                  )}
                 </div>
               </Popup>
             </Marker>

@@ -52,6 +52,15 @@ export default function ManualEntry({
         };
     };
 
+    const isMaleGender = (genderId) => {
+        if (!genderId) return false;
+        const matched = genders.find((g) => String(g.id) === String(genderId));
+        if (matched) {
+            return /^male$/i.test(String(matched.label || matched.key || "").trim());
+        }
+        return String(genderId) === "1";
+    };
+
     return createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5">
             {/* Backdrop */}
@@ -179,6 +188,7 @@ export default function ManualEntry({
                             {walkInMembers.map((member, idx) => {
                                 const ageInfo = getAgeInfo(member.birth_date);
                                 const isHead = member.is_household_head || idx === 0;
+                                const isMale = isMaleGender(member.gender_id);
 
                                 return (
                                     <div
@@ -293,7 +303,13 @@ export default function ManualEntry({
                                                 </label>
                                                 <select
                                                     value={member.gender_id || ""}
-                                                    onChange={(e) => updateWalkInMember(member.id, "gender_id", e.target.value)}
+                                                    onChange={(e) => {
+                                                        const nextGender = e.target.value;
+                                                        updateWalkInMember(member.id, "gender_id", nextGender);
+                                                        if (isMaleGender(nextGender) && member.is_pregnant) {
+                                                            updateWalkInMember(member.id, "is_pregnant", false);
+                                                        }
+                                                    }}
                                                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none cursor-pointer"
                                                 >
                                                     <option value="">Select Gender</option>
@@ -353,31 +369,68 @@ export default function ManualEntry({
                                                     type="checkbox"
                                                     checked={!!member.is_pwd}
                                                     onChange={(e) => updateWalkInMember(member.id, "is_pwd", e.target.checked)}
-                                                    className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                                    className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                                                 />
                                                 <span>PWD</span>
                                             </label>
 
-                                            <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-200 font-medium select-none">
+                                            <label
+                                                title={isMale ? "Not applicable for Male" : undefined}
+                                                className={`flex items-center gap-1.5 font-medium select-none ${
+                                                    isMale
+                                                        ? "text-slate-400 dark:text-slate-500 opacity-60 cursor-not-allowed"
+                                                        : "text-slate-700 dark:text-slate-200 cursor-pointer"
+                                                }`}
+                                            >
                                                 <input
                                                     type="checkbox"
-                                                    checked={!!member.is_pregnant}
+                                                    checked={!isMale && !!member.is_pregnant}
+                                                    disabled={isMale}
                                                     onChange={(e) => updateWalkInMember(member.id, "is_pregnant", e.target.checked)}
-                                                    className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                                    className={`w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 ${
+                                                        isMale ? "cursor-not-allowed" : "cursor-pointer"
+                                                    }`}
                                                 />
                                                 <span>Pregnant</span>
                                             </label>
 
-                                            {ageInfo?.isSenior && (
-                                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                                    Elderly / Senior (Auto)
-                                                </span>
-                                            )}
-                                            {ageInfo?.isChild && (
-                                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                                                    Child / Minor (Auto)
-                                                </span>
-                                            )}
+                                            <label
+                                                title="Automatically determined from Birth Date (under 18 years old)"
+                                                className={`flex items-center gap-1.5 select-none cursor-not-allowed ${
+                                                    ageInfo?.isChild
+                                                        ? "text-blue-700 dark:text-blue-300 font-semibold"
+                                                        : "text-slate-400 dark:text-slate-500 font-medium opacity-70"
+                                                }`}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={!!ageInfo?.isChild}
+                                                    disabled
+                                                    readOnly
+                                                    className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 accent-blue-600 cursor-not-allowed"
+                                                />
+                                                <span>Child</span>
+                                                <span className="text-[10px] font-bold opacity-75">(Auto)</span>
+                                            </label>
+
+                                            <label
+                                                title="Automatically determined from Birth Date (60 years old and above)"
+                                                className={`flex items-center gap-1.5 select-none cursor-not-allowed ${
+                                                    ageInfo?.isSenior
+                                                        ? "text-amber-700 dark:text-amber-300 font-semibold"
+                                                        : "text-slate-400 dark:text-slate-500 font-medium opacity-70"
+                                                }`}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={!!ageInfo?.isSenior}
+                                                    disabled
+                                                    readOnly
+                                                    className="w-3.5 h-3.5 rounded border-slate-300 text-amber-600 accent-amber-600 cursor-not-allowed"
+                                                />
+                                                <span>Senior</span>
+                                                <span className="text-[10px] font-bold opacity-75">(Auto)</span>
+                                            </label>
                                         </div>
                                     </div>
                                 );
