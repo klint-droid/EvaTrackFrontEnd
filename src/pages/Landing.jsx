@@ -3,8 +3,11 @@ import { Link } from "react-router-dom";
 import { MapContainer, TileLayer, Marker, Tooltip, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import API from "../api";
 import Logo from "../assets/evatrack_logo_horizontal.svg";
+import {
+  usePublicActiveEventsQuery,
+  usePublicCentersQuery,
+} from "../hooks/usePublicEvacuationFeed";
 import {
   AlertTriangle,
   MapPin,
@@ -98,10 +101,19 @@ const createCustomIcon = (colorKey) => {
 const MapBoundsManager = ({ centers }) => {
   const map = useMap();
 
+  // Only re-fit map bounds when center IDs or coordinates change (not on 5s occupancy polls)
+  const coordsSignature = useMemo(
+    () =>
+      (centers || [])
+        .map((c) => `${c.evacuation_center_id}:${c.latitude}:${c.longitude}`)
+        .join("|"),
+    [centers]
+  );
+
   useEffect(() => {
     if (!centers || centers.length === 0) return;
 
-    const validCenters = centers.filter(c => {
+    const validCenters = centers.filter((c) => {
       const lat = parseFloat(c.latitude);
       const lng = parseFloat(c.longitude);
       return !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
@@ -116,53 +128,38 @@ const MapBoundsManager = ({ centers }) => {
       return;
     }
 
-    const bounds = L.latLngBounds(validCenters.map(c => [parseFloat(c.latitude), parseFloat(c.longitude)]));
+    const bounds = L.latLngBounds(
+      validCenters.map((c) => [parseFloat(c.latitude), parseFloat(c.longitude)])
+    );
     map.fitBounds(bounds, { padding: [35, 35], maxZoom: 16, animate: true });
-  }, [centers, map]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coordsSignature, map]);
 
   return null;
 };
 
 /* ─── Main Landing Component ─── */
 const Landing = () => {
-  const [centers, setCenters] = useState([]);
-  const [stats, setStats] = useState({
+  const [now, setNow] = useState(new Date());
+
+  const {
+    data: publicCentersData,
+    isLoading: isCentersLoading,
+  } = usePublicCentersQuery();
+
+  const { data: activeEvents = [] } = usePublicActiveEventsQuery();
+
+  const centers = useMemo(
+    () => publicCentersData?.centers || [],
+    [publicCentersData]
+  );
+  const stats = publicCentersData?.stats || {
     total_centers: 0,
     total_evacuees: 0,
     avg_capacity: 0,
     full_centers: 0,
-  });
-  const [activeEvents, setActiveEvents] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [now, setNow] = useState(new Date());
-
-  useEffect(() => {
-    const fetchLandingData = async () => {
-      try {
-        const [centersRes, eventsRes] = await Promise.all([
-          API.get("/api/public/evacuation-centers"),
-          API.get("/api/public/events/active").catch((err) => {
-            console.error("Failed to fetch active events", err);
-            return { data: { data: [] } };
-          }),
-        ]);
-
-        if (centersRes.data) {
-          setCenters(centersRes.data.centers || []);
-          if (centersRes.data.stats) setStats(centersRes.data.stats);
-        }
-
-        if (eventsRes.data) {
-          setActiveEvents(eventsRes.data.data || []);
-        }
-      } catch (err) {
-        console.error("Failed to fetch landing data", err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchLandingData();
-  }, []);
+  };
+  const isLoading = isCentersLoading && !publicCentersData;
 
   /* Live clock for the live feed badge */
   useEffect(() => {
