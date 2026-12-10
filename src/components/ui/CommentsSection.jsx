@@ -179,7 +179,8 @@ export default function CommentsSection({
 
   const detectMentionTrigger = (value, cursorPos) => {
     const beforeCursor = value.slice(0, cursorPos);
-    const match = beforeCursor.match(/(?:^|\s)@([^\n@]{0,30})$/);
+    // Match a single '@' at start or after whitespace, never '@@'
+    const match = beforeCursor.match(/(?:^|\s)@(?!@)([^\n@]{0,30})$/);
     if (match) {
       const query = match[1];
       const atIndex = cursorPos - query.length - 1;
@@ -215,25 +216,6 @@ export default function CommentsSection({
         textareaRef.current.focus();
         textareaRef.current.setSelectionRange(nextCursor, nextCursor);
       }
-    });
-  };
-
-  const handleInsertAtButton = () => {
-    const el = textareaRef.current;
-    if (!el) return;
-    const start = el.selectionStart ?? draft.length;
-    const end = el.selectionEnd ?? draft.length;
-    const needsLeadingSpace = start > 0 && !/\s/.test(draft[start - 1]);
-    const insertText = needsLeadingSpace ? ' @' : '@';
-    const nextDraft = `${draft.slice(0, start)}${insertText}${draft.slice(end)}`;
-    const nextCursor = start + insertText.length;
-
-    setDraft(nextDraft);
-    detectMentionTrigger(nextDraft, nextCursor);
-
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(nextCursor, nextCursor);
     });
   };
 
@@ -403,15 +385,6 @@ export default function CommentsSection({
             />
             <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-slate-200/70 dark:border-[#263044] bg-slate-100/50 dark:bg-[#171d29]">
               <div className="flex items-center gap-2 min-w-0">
-                <button
-                  type="button"
-                  onClick={handleInsertAtButton}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-[#242e40] transition-colors cursor-pointer"
-                  title="Tag a teammate (@)"
-                >
-                  <AtSign size={12} className="text-blue-500" />
-                  <span className="hidden sm:inline">Tag</span>
-                </button>
                 {activeTaggedCount > 0 ? (
                   <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 truncate">
                     Will notify {activeTaggedCount} {activeTaggedCount === 1 ? 'user' : 'users'}
