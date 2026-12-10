@@ -11,7 +11,8 @@ import {
     Loader2,
     Package,
     CheckCircle2,
-    AlertTriangle
+    AlertTriangle,
+    AtSign
 } from 'lucide-react';
 import { useUserNotifications } from '../../hooks/useUserNotifications';
 
@@ -124,6 +125,12 @@ export default function NotificationBell() {
 
     const getIconForType = (type) => {
         switch (type) {
+            case 'comment_mention':
+                return (
+                    <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
+                        <AtSign size={16} />
+                    </div>
+                );
             case 'center_issue_created':
                 return (
                     <div className="w-8 h-8 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center flex-shrink-0">

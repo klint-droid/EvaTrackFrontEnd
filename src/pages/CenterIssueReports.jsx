@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { 
   AlertCircle, CheckCircle2, Plus, Kanban, List as ListIcon,
   Search, SlidersHorizontal, Building2, Wrench, HeartPulse, Shield, 
@@ -42,6 +43,7 @@ export default function CenterIssueReports() {
   } = useCenterIssueReports();
 
   const [viewMode, setViewMode] = useState(() => localStorage.getItem('cir_view_mode') || 'kanban');
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedCenterFilter, setSelectedCenterFilter] = useState('all');
   const [quickFilter, setQuickFilter] = useState('all');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -53,6 +55,19 @@ export default function CenterIssueReports() {
   useEffect(() => {
     localStorage.setItem('cir_view_mode', viewMode);
   }, [viewMode]);
+
+  // Deep-link support: open specific issue modal/drawer when navigated from a mention notification
+  useEffect(() => {
+    const openId = searchParams.get('open');
+    if (!openId || displayedReports.length === 0) return;
+    const match = displayedReports.find((r) => String(r.report_id) === String(openId));
+    if (match) {
+      setViewingReport(match);
+      const next = new URLSearchParams(searchParams);
+      next.delete('open');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, displayedReports, setViewingReport, setSearchParams]);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -148,13 +163,14 @@ export default function CenterIssueReports() {
   };
 
   const activeViewingReport = viewingReport;
+  const isListDrawerOpen = Boolean(activeViewingReport && viewMode !== 'kanban');
 
   return (
     <div className="flex items-start min-h-[calc(100vh-3.5rem)] font-sans text-left relative">
-      {/* ─── Left Column: Main Content (shifts left when detail panel is open) ─── */}
+      {/* ─── Left Column: Main Content (shifts left only when List mode drawer is open) ─── */}
       <div
         className={`flex-1 min-w-0 p-4 sm:p-6 pb-24 lg:pb-8 space-y-6 transition-all duration-300 ${
-          activeViewingReport ? 'max-w-none' : 'max-w-6xl mx-auto'
+          isListDrawerOpen ? 'max-w-none' : 'max-w-6xl mx-auto'
         }`}
       >
       
@@ -443,7 +459,7 @@ export default function CenterIssueReports() {
       )}
       </div>
 
-      {/* ─── View & Update Details Inline Side Panel ─── */}
+      {/* ─── View & Update Details (Modal in Kanban Board, Side Drawer in List Mode) ─── */}
       <ViewDetailsModal
         report={activeViewingReport}
         onClose={() => setViewingReport(null)}
@@ -451,6 +467,7 @@ export default function CenterIssueReports() {
         handleStatusChange={handleStatusChange}
         handleDelete={handleDelete}
         openEditModal={openEditModal}
+        presentation={viewMode === 'kanban' ? 'modal' : 'drawer'}
       />
 
       {/* ─── Create / Edit Issue Modal ─── */}

@@ -1,25 +1,31 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  X, ExternalLink, Package, Users, MapPin, Clock, Activity,
-  CheckCircle2, AlertTriangle, ArrowRight, User, Calendar,
-  Droplet, Utensils, HeartPulse, Home, Box, Hash, Trash2
+  X, Package, Users, MapPin, Clock, Activity,
+  CheckCircle2, ArrowRight, User, UserCheck, Calendar,
+  Droplet, Utensils, HeartPulse, Home, Box, Hash, Trash2, Tag, ChevronDown, ShieldCheck
 } from 'lucide-react';
+import CommentsSection from '../ui/CommentsSection';
+import {
+  getResourceRequestComments,
+  createResourceRequestComment,
+  deleteResourceRequestComment
+} from '../../api/resourceRequests/comments';
 
 const STATUS_OPTIONS = [
-  { key: 'pending',      label: 'Pending',      color: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-400/40' },
-  { key: 'acknowledged', label: 'Acknowledged', color: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-400/40' },
-  { key: 'approved',     label: 'Approved',     color: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-400/40' },
-  { key: 'rejected',     label: 'Rejected',     color: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-400/40' },
-  { key: 'delivered',    label: 'Delivered',    color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-400/40' },
+  { key: 'pending',      label: 'Pending',      color: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-400/40', dot: 'bg-amber-500' },
+  { key: 'acknowledged', label: 'Acknowledged', color: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-400/40', dot: 'bg-blue-500' },
+  { key: 'approved',     label: 'Approved',     color: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-400/40', dot: 'bg-indigo-500' },
+  { key: 'rejected',     label: 'Rejected',     color: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-400/40', dot: 'bg-rose-500' },
+  { key: 'delivered',    label: 'Delivered',    color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-400/40', dot: 'bg-emerald-500' },
 ];
 
-const getResourceIcon = (type = '') => {
+const getResourceIcon = (type = '', size = 15) => {
   const l = type.toLowerCase();
-  if (l.includes('water') || l.includes('drink')) return <Droplet size={15} className="text-sky-500" />;
-  if (l.includes('food') || l.includes('rice') || l.includes('meal')) return <Utensils size={15} className="text-amber-500" />;
-  if (l.includes('med') || l.includes('aid') || l.includes('health')) return <HeartPulse size={15} className="text-rose-500" />;
-  if (l.includes('tent') || l.includes('blanket') || l.includes('shelter')) return <Home size={15} className="text-indigo-500" />;
-  return <Box size={15} className="text-slate-400" />;
+  if (l.includes('water') || l.includes('drink')) return <Droplet size={size} className="text-sky-500" />;
+  if (l.includes('food') || l.includes('rice') || l.includes('meal')) return <Utensils size={size} className="text-amber-500" />;
+  if (l.includes('med') || l.includes('aid') || l.includes('health')) return <HeartPulse size={size} className="text-rose-500" />;
+  if (l.includes('tent') || l.includes('blanket') || l.includes('shelter')) return <Home size={size} className="text-indigo-500" />;
+  return <Box size={size} className="text-slate-400" />;
 };
 
 const formatDate = (d) => {
@@ -47,18 +53,43 @@ function Field({ label, icon: Icon, children }) {
   );
 }
 
+function ModalDetailRow({ icon: Icon, label, children }) {
+  return (
+    <div className="grid grid-cols-[118px_1fr] items-start gap-3 py-2.5 text-xs">
+      <span className="flex items-center gap-2 text-slate-500 dark:text-slate-400 font-semibold pt-0.5">
+        {Icon && <Icon size={13} className="shrink-0 text-slate-400 dark:text-slate-500" />}
+        <span>{label}</span>
+      </span>
+      <div className="min-w-0 font-semibold text-slate-800 dark:text-slate-100">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function ViewRequestDetailsModal({
   request,
   onClose,
   canUpdateStatus,
   handleStatusChange,
-  handleDelete
+  handleDelete,
+  presentation = 'drawer'
 }) {
   const serverStatus = request?.status?.status_key || request?.status || 'pending';
   const [pendingStatus, setPendingStatus] = useState(null);
   const [statusChanging, setStatusChanging] = useState(false);
 
-  // Derive active status directly from live request prop; only override while an in-drawer change is in flight
+  // Close on Escape when displayed as a centered modal
+  useEffect(() => {
+    if (!request || presentation !== 'modal') return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [request, presentation, onClose]);
+
+  // Derive active status directly from live request prop; only override while a change is in flight
   const currentStatus =
     pendingStatus && pendingStatus.requestId === request?.request_id
       ? pendingStatus.status
@@ -85,6 +116,19 @@ export default function ViewRequestDetailsModal({
     'U'
   ).toUpperCase();
 
+  const h = request.handler;
+  const handlerName = h?.name?.trim()
+    || [h?.first_name, h?.last_name].filter(Boolean).join(' ')
+    || h?.email?.split('@')[0]
+    || null;
+
+  const handlerInitials = handlerName
+    ? (h?.first_name?.[0] || handlerName[0] || 'H').toUpperCase()
+    : null;
+
+  const unitLabel = request.unit || request.type?.unit || 'units';
+  const categoryLabel = request.category || request.request_type || 'Resource';
+
   const onStatusSelect = async (newStatus) => {
     setPendingStatus({ requestId: request.request_id, status: newStatus });
     setStatusChanging(true);
@@ -96,6 +140,270 @@ export default function ViewRequestDetailsModal({
     }
   };
 
+  // ═══════════════════════════════════════════════════════════════════════
+  // PRESENTATION 1: CENTERED TWO-COLUMN MODAL (KANBAN BOARD MODE)
+  // ═══════════════════════════════════════════════════════════════════════
+  if (presentation === 'modal') {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-3 sm:p-6 animate-in fade-in duration-150"
+        onClick={onClose}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="request-modal-title"
+      >
+        <div
+          className="w-full max-w-4xl max-h-[88vh] bg-white dark:bg-[#141923] border border-slate-200 dark:border-[#263042] rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* ── Top Breadcrumb Header ── */}
+          <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 dark:border-[#242e40] bg-slate-50/70 dark:bg-[#181f2c]">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                {request.request_type === 'personnel'
+                  ? <Users size={14} className="text-blue-500" />
+                  : getResourceIcon(request.resource_type, 14)}
+                <span className="hidden sm:inline capitalize">{categoryLabel} Request</span>
+              </span>
+              <span className="text-slate-300 dark:text-slate-600">/</span>
+              <span className="font-mono font-bold text-slate-700 dark:text-slate-200 truncate">
+                {request.request_id || `RR-${shortId.toUpperCase()}`}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {handleDelete && currentStatus === 'pending' && (
+                <button
+                  type="button"
+                  onClick={() => { onClose(); handleDelete(request.request_id); }}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                  title="Delete request"
+                >
+                  <Trash2 size={14} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 hover:bg-slate-200/70 dark:hover:bg-[#242e40] transition-colors cursor-pointer"
+                title="Close modal (Esc)"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+
+          {/* ── Two-Column Split Workspace ── */}
+          <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+            {/* LEFT MAIN PANE */}
+            <div className="flex-1 min-w-0 lg:overflow-y-auto p-5 sm:p-6 space-y-6">
+              {/* Title & Meta */}
+              <div className="space-y-2">
+                <h2
+                  id="request-modal-title"
+                  className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white capitalize leading-snug break-words"
+                >
+                  {title}
+                </h2>
+                <div className="flex items-center gap-2.5 flex-wrap text-xs text-slate-500 dark:text-slate-400">
+                  {request.quantity && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold">
+                      <Package size={12} />
+                      {Number(request.quantity).toLocaleString()} {unitLabel}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1">
+                    <Clock size={12} />
+                    Filed {formatTimeAgo(request.created_at)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Description Box */}
+              <div className="space-y-2">
+                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                  Description
+                </span>
+                <div className="rounded-xl bg-slate-50 dark:bg-[#1c2331] border border-slate-200/80 dark:border-[#2a3447] px-4 py-3.5 text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap min-h-[84px]">
+                  {request.description || (
+                    <span className="italic text-slate-400 dark:text-slate-500">
+                      No description provided.
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Comments */}
+              <CommentsSection
+                entityId={request.request_id}
+                queryKeyPrefix="resourceRequestComments"
+                fetchComments={getResourceRequestComments}
+                createComment={createResourceRequestComment}
+                deleteComment={deleteResourceRequestComment}
+              />
+            </div>
+
+            {/* RIGHT DETAILS SIDEBAR */}
+            <div className="w-full lg:w-[325px] xl:w-[345px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-[#242e40] bg-slate-50/60 dark:bg-[#10151f] lg:overflow-y-auto p-5 space-y-4">
+              {/* Top Status Bar & Quick Actions */}
+              <div className="rounded-xl border border-slate-200 dark:border-[#242e40] bg-white dark:bg-[#171e2b] p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  {canUpdateStatus && handleStatusChange ? (
+                    <div className="relative flex-1">
+                      <select
+                        value={currentStatus}
+                        onChange={(e) => onStatusSelect(e.target.value)}
+                        disabled={statusChanging}
+                        className={`w-full appearance-none pl-3 pr-8 py-1.5 text-xs font-bold rounded-lg border cursor-pointer outline-none transition-all ${statusObj.color}`}
+                      >
+                        {STATUS_OPTIONS.map(s => (
+                          <option key={s.key} value={s.key} className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 opacity-70" />
+                    </div>
+                  ) : (
+                    <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border ${statusObj.color}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${statusObj.dot}`} />
+                      {statusObj.label}
+                    </span>
+                  )}
+                </div>
+
+                {canUpdateStatus && handleStatusChange && !['delivered', 'rejected'].includes(currentStatus) && (
+                  <div className="flex gap-2 flex-wrap">
+                    {currentStatus === 'pending' && (
+                      <button
+                        type="button"
+                        onClick={() => onStatusSelect('acknowledged')}
+                        disabled={statusChanging}
+                        className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-all cursor-pointer disabled:opacity-60"
+                      >
+                        <ArrowRight size={13} /> Acknowledge
+                      </button>
+                    )}
+                    {currentStatus === 'acknowledged' && (
+                      <button
+                        type="button"
+                        onClick={() => onStatusSelect('approved')}
+                        disabled={statusChanging}
+                        className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-all cursor-pointer disabled:opacity-60"
+                      >
+                        <ArrowRight size={13} /> Approve
+                      </button>
+                    )}
+                    {currentStatus === 'approved' && (
+                      <button
+                        type="button"
+                        onClick={() => onStatusSelect('delivered')}
+                        disabled={statusChanging}
+                        className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer disabled:opacity-60"
+                      >
+                        <CheckCircle2 size={13} /> Mark Delivered
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onStatusSelect('rejected')}
+                      disabled={statusChanging}
+                      className="px-3 py-2 text-xs font-bold rounded-lg border border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-all cursor-pointer disabled:opacity-60"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Structured Details Card */}
+              <div className="rounded-xl border border-slate-200 dark:border-[#242e40] bg-white dark:bg-[#171e2b] overflow-hidden">
+                <div className="px-4 py-3 border-b border-slate-100 dark:border-[#242e40]">
+                  <h3 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                    Details
+                  </h3>
+                </div>
+
+                <div className="px-4 py-2 divide-y divide-slate-100 dark:divide-[#20293a]">
+                  <ModalDetailRow icon={UserCheck} label="Handled By">
+                    {handlerName ? (
+                      <div className="flex items-center gap-2">
+                        <div className="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">
+                          {handlerInitials}
+                        </div>
+                        <span className="truncate">{handlerName}</span>
+                      </div>
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-500 font-medium">Unassigned</span>
+                    )}
+                  </ModalDetailRow>
+
+                  <ModalDetailRow icon={User} label="Requested By">
+                    <div className="flex items-center gap-2">
+                      <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white text-[10px] font-black flex items-center justify-center shrink-0">
+                        {initials}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate">{requesterName}</p>
+                        {request.requester?.email && (
+                          <p className="text-[10px] text-slate-400 font-normal truncate">{request.requester.email}</p>
+                        )}
+                      </div>
+                    </div>
+                  </ModalDetailRow>
+
+                  <ModalDetailRow icon={MapPin} label="Center">
+                    <span className="break-words">{request.center?.name || '—'}</span>
+                  </ModalDetailRow>
+
+                  <ModalDetailRow icon={Tag} label="Category">
+                    <span className="capitalize">{categoryLabel}</span>
+                  </ModalDetailRow>
+
+                  <ModalDetailRow icon={Activity} label="Quantity">
+                    {request.quantity ? (
+                      <span className="font-black text-blue-600 dark:text-blue-400">
+                        {Number(request.quantity).toLocaleString()}{' '}
+                        <span className="font-semibold text-slate-500 dark:text-slate-400">{unitLabel}</span>
+                      </span>
+                    ) : (
+                      '—'
+                    )}
+                  </ModalDetailRow>
+
+                  {request.validation_status && (
+                    <ModalDetailRow icon={ShieldCheck} label="Validation">
+                      <span className="capitalize text-[11px] text-slate-600 dark:text-slate-300">
+                        {String(request.validation_status).replace(/_/g, ' ')}
+                      </span>
+                    </ModalDetailRow>
+                  )}
+
+                  <ModalDetailRow icon={Calendar} label="Date Filed">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                      {formatDate(request.created_at)}
+                    </span>
+                  </ModalDetailRow>
+
+                  {request.updated_at && (
+                    <ModalDetailRow icon={Clock} label="Updated">
+                      <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        {formatDate(request.updated_at)}
+                      </span>
+                    </ModalDetailRow>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // PRESENTATION 2: INLINE RIGHT-SIDE DRAWER (LIST MODE)
+  // ═══════════════════════════════════════════════════════════════════════
   return (
     <>
       {/* Mobile-only translucent backdrop */}
@@ -115,9 +423,9 @@ export default function ViewRequestDetailsModal({
             <span className="font-mono font-black text-slate-400 dark:text-slate-500">/ RR-{shortId.toUpperCase()}</span>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            <button 
+            <button
               type="button"
-              onClick={onClose} 
+              onClick={onClose}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-colors cursor-pointer"
               title="Close panel"
             >
@@ -173,11 +481,11 @@ export default function ViewRequestDetailsModal({
                 <span className="font-mono text-xs">{request.request_id || '—'}</span>
               </Field>
               <Field label="Type" icon={Package}>
-                <span className="capitalize">{request.request_type || 'Resource'}</span>
+                <span className="capitalize">{categoryLabel}</span>
               </Field>
               <Field label="Quantity" icon={Activity}>
                 {request.quantity
-                  ? <span className="font-black text-blue-600 dark:text-blue-400">{Number(request.quantity).toLocaleString()} <span className="text-xs font-semibold text-slate-500">units</span></span>
+                  ? <span className="font-black text-blue-600 dark:text-blue-400">{Number(request.quantity).toLocaleString()} <span className="text-xs font-semibold text-slate-500">{unitLabel}</span></span>
                   : '—'}
               </Field>
               <Field label="Date Filed" icon={Calendar}>
@@ -223,33 +531,15 @@ export default function ViewRequestDetailsModal({
               </div>
             </div>
 
-            {/* Status History / Timeline placeholder */}
-            <div className="space-y-2">
-              <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                <Clock size={11} /> Timeline
-              </span>
-              <div className="space-y-2.5">
-                {[
-                  { label: 'Pending (Request filed)', time: request.created_at, active: true },
-                  { label: 'Acknowledged', time: currentStatus !== 'pending' ? request.updated_at : null, active: ['acknowledged','approved','delivered'].includes(currentStatus) },
-                  { label: 'Approved', time: null, active: ['approved','delivered'].includes(currentStatus) },
-                  { label: 'Rejected', time: currentStatus === 'rejected' ? request.updated_at : null, active: currentStatus === 'rejected', isRejected: true },
-                  { label: 'Delivered', time: currentStatus === 'delivered' ? request.updated_at : null, active: currentStatus === 'delivered' },
-                ].map((step, i) => (
-                  <div key={i} className="flex items-start gap-2.5">
-                    <div className={`w-2 h-2 mt-1 rounded-full flex-shrink-0 ${step.active ? (step.isRejected ? 'bg-rose-500' : 'bg-blue-500') : 'bg-slate-200 dark:bg-slate-700'}`} />
-                    <div>
-                      <p className={`text-xs font-semibold ${step.active ? (step.isRejected ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-100') : 'text-slate-400 dark:text-slate-600'}`}>
-                        {step.label}
-                      </p>
-                      {step.time && step.active && (
-                        <p className="text-[10px] text-slate-400 mt-0.5">{formatDate(step.time)}</p>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            {/* Comments */}
+            <CommentsSection
+              entityId={request.request_id}
+              queryKeyPrefix="resourceRequestComments"
+              fetchComments={getResourceRequestComments}
+              createComment={createResourceRequestComment}
+              deleteComment={deleteResourceRequestComment}
+              compact
+            />
 
           </div>
         </div>
