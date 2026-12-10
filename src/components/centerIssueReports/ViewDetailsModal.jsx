@@ -60,13 +60,6 @@ const formatTimeAgo = (d) => {
   return `${Math.floor(diff / 86400)}d ago`;
 };
 
-const severityConfig = {
-  critical: { cls: 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-800', dot: 'bg-rose-500', ping: true },
-  high:     { cls: 'bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 border-orange-300 dark:border-orange-800', dot: 'bg-orange-500', ping: false },
-  medium:   { cls: 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-800', dot: 'bg-amber-400', ping: false },
-  low:      { cls: 'bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700', dot: 'bg-slate-400', ping: false },
-};
-
 function Field({ label, icon: Icon, children }) {
   return (
     <div className="space-y-1.5">
@@ -149,8 +142,6 @@ export default function ViewDetailsModal({
 
   if (!report) return null;
 
-  const severityKey = (typeof report.severity === 'object' ? report.severity?.severity_key : report.severity) || 'medium';
-  const sev = severityConfig[severityKey] || severityConfig.medium;
   const statusObj = STATUS_OPTIONS.find(s => s.key === currentStatus) || STATUS_OPTIONS[0];
 
   const r = report.reporter || report.reported_by_user;
@@ -269,19 +260,14 @@ export default function ViewDetailsModal({
             {/* LEFT MAIN PANE */}
             <div className="flex-1 min-w-0 lg:overflow-y-auto p-5 sm:p-6 space-y-6">
               {/* Title & Meta */}
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <h2
                   id="issue-modal-title"
                   className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug break-words"
                 >
                   {report.title}
                 </h2>
-                <div className="flex items-center gap-2.5 flex-wrap text-xs text-slate-500 dark:text-slate-400">
-                  <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-bold capitalize ${sev.cls}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${sev.dot}`} />
-                    {severityKey} severity
-                  </span>
-                  <span className="text-slate-300 dark:text-slate-600">•</span>
+                <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500 dark:text-slate-400">
                   <span className="inline-flex items-center gap-1">
                     <Clock size={12} />
                     Filed {formatTimeAgo(report.created_at)}
@@ -393,15 +379,19 @@ export default function ViewDetailsModal({
             {/* RIGHT DETAILS SIDEBAR */}
             <div className="w-full lg:w-[325px] xl:w-[345px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-[#242e40] bg-slate-50/60 dark:bg-[#10151f] lg:overflow-y-auto p-5 space-y-4">
               {/* Top Status Switcher + Quick Actions */}
-              <div className="rounded-xl border border-slate-200 dark:border-[#242e40] bg-white dark:bg-[#171e2b] p-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+              <div className="rounded-xl border border-slate-200 dark:border-[#242e40] bg-white dark:bg-[#171e2b] px-4 py-3 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    Status
+                  </span>
                   {canUpdateStatus && handleStatusChange ? (
-                    <div className="relative flex-1">
+                    <div className="relative">
+                      <span className={`pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full ${statusObj.dot}`} />
                       <select
                         value={currentStatus}
                         onChange={(e) => onStatusSelect(e.target.value)}
                         disabled={statusChanging}
-                        className={`w-full appearance-none pl-3 pr-8 py-1.5 text-xs font-bold rounded-lg border cursor-pointer outline-none transition-all ${statusObj.color}`}
+                        className={`appearance-none pl-6 pr-7 py-1 text-xs font-bold rounded-lg border cursor-pointer outline-none transition-all ${statusObj.color}`}
                       >
                         {STATUS_OPTIONS.map(s => (
                           <option key={s.key} value={s.key} className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
@@ -409,11 +399,11 @@ export default function ViewDetailsModal({
                           </option>
                         ))}
                       </select>
-                      <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 opacity-70" />
+                      <ChevronDown size={13} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 opacity-75" />
                     </div>
                   ) : (
-                    <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border ${statusObj.color}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${statusObj.dot}`} />
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-lg border ${statusObj.color}`}>
+                      <span className={`w-2 h-2 rounded-full ${statusObj.dot}`} />
                       {statusObj.label}
                     </span>
                   )}
@@ -500,13 +490,6 @@ export default function ViewDetailsModal({
                     <span className="inline-flex items-center gap-1.5">
                       {getCategoryIcon(report.category, 13)}
                       <span>{getCategoryLabel(report.category)}</span>
-                    </span>
-                  </ModalDetailRow>
-
-                  <ModalDetailRow icon={AlertTriangle} label="Severity">
-                    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-bold capitalize ${sev.cls}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${sev.dot}`} />
-                      {severityKey}
                     </span>
                   </ModalDetailRow>
 
@@ -614,11 +597,11 @@ export default function ViewDetailsModal({
               <Field label="Category" icon={Activity}>
                 <span className="capitalize">{getCategoryLabel(report.category)}</span>
               </Field>
-              <Field label="Severity" icon={AlertTriangle}>
-                <span className="capitalize font-bold">{severityKey}</span>
-              </Field>
               <Field label="Date Filed" icon={Calendar}>
                 <span className="text-xs">{formatDate(report.created_at)}</span>
+              </Field>
+              <Field label="Last Updated" icon={Clock}>
+                <span className="text-xs">{formatDate(report.updated_at)}</span>
               </Field>
             </div>
 

@@ -246,15 +246,19 @@ export default function ViewRequestDetailsModal({
             {/* RIGHT DETAILS SIDEBAR */}
             <div className="w-full lg:w-[325px] xl:w-[345px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-[#242e40] bg-slate-50/60 dark:bg-[#10151f] lg:overflow-y-auto p-5 space-y-4">
               {/* Top Status Bar & Quick Actions */}
-              <div className="rounded-xl border border-slate-200 dark:border-[#242e40] bg-white dark:bg-[#171e2b] p-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+              <div className="rounded-xl border border-slate-200 dark:border-[#242e40] bg-white dark:bg-[#171e2b] px-4 py-3 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    Status
+                  </span>
                   {canUpdateStatus && handleStatusChange ? (
-                    <div className="relative flex-1">
+                    <div className="relative">
+                      <span className={`pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full ${statusObj.dot}`} />
                       <select
                         value={currentStatus}
                         onChange={(e) => onStatusSelect(e.target.value)}
                         disabled={statusChanging}
-                        className={`w-full appearance-none pl-3 pr-8 py-1.5 text-xs font-bold rounded-lg border cursor-pointer outline-none transition-all ${statusObj.color}`}
+                        className={`appearance-none pl-6 pr-7 py-1 text-xs font-bold rounded-lg border cursor-pointer outline-none transition-all ${statusObj.color}`}
                       >
                         {STATUS_OPTIONS.map(s => (
                           <option key={s.key} value={s.key} className="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
@@ -262,11 +266,11 @@ export default function ViewRequestDetailsModal({
                           </option>
                         ))}
                       </select>
-                      <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 opacity-70" />
+                      <ChevronDown size={13} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 opacity-75" />
                     </div>
                   ) : (
-                    <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border ${statusObj.color}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${statusObj.dot}`} />
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-lg border ${statusObj.color}`}>
+                      <span className={`w-2 h-2 rounded-full ${statusObj.dot}`} />
                       {statusObj.label}
                     </span>
                   )}
