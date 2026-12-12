@@ -12,7 +12,8 @@ import { createCenter }        from "../../api/evacuation/createCenter";
 import { updateCenter }        from "../../api/evacuation/updateCenter";
 import { can, getAssignedCenterId } from "../../utils/roles";
 
-import CenterModal  from "../../components/evacuation/CenterModal";
+import CenterForm, { CENTER_FORM_DRAFT_KEY } from "../../components/evacuation/CenterForm";
+import { removeSavedDraft } from "../../hooks/useAutoSaveForm";
 import AssignPersonnelModal from "../../components/evacuation/AssignPersonnelModal";
 import AlertConfirmModal from "../../components/AlertConfirmModal";
 import { useAlert } from "../../context/AlertContext";
@@ -71,6 +72,7 @@ export default function EvacuationList() {
         showAlert("Evacuation Center updated successfully!", "Success", "success");
       } else {
         await createCenter(formData);
+        removeSavedDraft(CENTER_FORM_DRAFT_KEY);
         showAlert("Evacuation Center created successfully!", "Success", "success");
       }
       setModalOpen(false);
@@ -490,6 +492,16 @@ export default function EvacuationList() {
         )}
       </TableLayout>
 
+      <CenterForm
+        isOpen={modalOpen}
+        onClose={() => {
+          setModalOpen(false);
+          setSelected(null);
+        }}
+        onSubmit={triggerSubmit}
+        initialData={selected}
+      />
+
       {assigningCenter && (
         <AssignPersonnelModal
           center={assigningCenter}
@@ -497,13 +509,6 @@ export default function EvacuationList() {
           onSaved={fetchCenters}
         />
       )}
-
-      <CenterModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onSubmit={triggerSubmit}
-        initialData={selected}
-      />
       <AlertConfirmModal
         isOpen={statusConfirmState.isOpen}
         title={statusConfirmState.targetStatus === "inactive" ? "Disable Evacuation Center" : "Enable Evacuation Center"}

@@ -1,4 +1,4 @@
-import EventModal from '../components/events/EventModal';
+import EventForm from '../components/events/EventForm';
 import EventDetailsModal from '../components/events/EventDetailsModal';
 import EventHeader from '../components/events/EventHeader';
 import EventStatsCards from '../components/events/EventStatsCards';
@@ -62,13 +62,11 @@ export default function EventManagement() {
       )}
 
       {showModal && (
-        <EventModal
+        <EventForm
           onClose={() => setShowModal(false)}
           onCreated={fetchEvents}
         />
       )}
-
-
 
       {viewingEvent && (
         <EventDetailsModal

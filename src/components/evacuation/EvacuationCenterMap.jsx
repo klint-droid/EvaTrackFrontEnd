@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { MapContainer, TileLayer, Marker, Popup, Tooltip, useMap } from "react-leaflet";
+import {
+  CEBU_MAX_BOUNDS,
+  CEBU_MIN_ZOOM,
+  CEBU_MAX_BOUNDS_VISCOSITY,
+} from "../../utils/mapBounds";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { ChevronRight, Users, DoorOpen, MapPin, Maximize2 } from "lucide-react";
@@ -185,6 +190,9 @@ export default function EvacuationCenterMap({
       <MapContainer
         center={defaultCenter}
         zoom={14}
+        minZoom={CEBU_MIN_ZOOM}
+        maxBounds={CEBU_MAX_BOUNDS}
+        maxBoundsViscosity={CEBU_MAX_BOUNDS_VISCOSITY}
         scrollWheelZoom={true}
         className="h-full w-full z-0"
         zoomControl={false}

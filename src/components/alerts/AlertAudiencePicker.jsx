@@ -88,10 +88,10 @@ export default function AlertAudiencePicker({
             <button
                 type="button"
                 onClick={() => setIsOpen((prev) => !prev)}
-                className={`w-full min-h-[52px] px-4 py-2.5 bg-white dark:bg-slate-900 border-2 rounded-xl flex items-center justify-between text-left transition-all ${
+                className={`w-full min-h-[52px] px-4 py-2.5 bg-white dark:bg-slate-900 border rounded-[2px] flex items-center justify-between text-left transition-all ${
                     isOpen
-                        ? 'border-blue-500 ring-4 ring-blue-500/10'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                        ? 'border-blue-500 ring-2 ring-blue-500/15'
+                        : 'border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600'
                 }`}
             >
                 <div className="flex items-center gap-3 min-w-0 pr-2">
@@ -141,7 +141,7 @@ export default function AlertAudiencePicker({
             </button>
 
             {isOpen && (
-                <div className="absolute top-[72px] left-0 right-0 z-50 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                <div className="absolute top-[72px] left-0 right-0 z-50 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-[2px] shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                     <div className="p-1.5 border-b border-slate-100 dark:border-slate-800 space-y-1">
                         <button
                             type="button"

@@ -1,5 +1,5 @@
 import { Loader2, XCircle } from 'lucide-react';
-import MemberModal from '../components/households/MemberModal';
+import MemberForm from '../components/households/MemberForm';
 import HouseholdHeader from '../components/households/HouseholdHeader';
 import HouseholdStats from '../components/households/HouseholdStats';
 import EvacueeList from '../components/households/EvacueeList';
@@ -150,8 +150,8 @@ export default function HouseholdDetail() {
                 allActiveEvacuations={allActiveEvacuations}
             />
 
-            {/* Member Modal */}
-            <MemberModal
+            {/* Member Pop-up Form */}
+            <MemberForm
                 open={memberModal}
                 onClose={() => setMemberModal(false)}
                 onSave={handleSave}

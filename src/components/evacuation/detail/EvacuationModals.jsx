@@ -1,6 +1,5 @@
 import React from 'react';
 import { Users, Home } from 'lucide-react';
-import UnitModal from '../../units/UnitModal';
 import AssignHouseholdModal from '../../units/AssignHouseholdModal';
 import ViewUnitDrawer from '../../units/ViewUnitDrawer';
 import ViewEvacuatedHouseholdDrawer from '../ViewEvacuatedHouseholdDrawer';
@@ -100,6 +99,7 @@ export default function EvacuationModals({
                         });
                     }}
                     onEdit={(u) => {
+                        setViewingUnit(null);
                         setEditingUnit(u);
                         setUnitModal(true);
                     }}
@@ -153,21 +153,6 @@ export default function EvacuationModals({
                     isUnassigning={isUnassigning}
                     assignConfirmOpen={Boolean(assignUnitModal)}
                     unassignConfirmOpen={Boolean(unassignModal)}
-                />
-            )}
-
-            {/* Add / Edit Unit Modal */}
-            {unitModal && center && (
-                <UnitModal
-                    centerId={id}
-                    unit={editingUnit}
-                    units={units}
-                    centerCapacity={center.capacity}
-                    onClose={() => {
-                        setUnitModal(false);
-                        setEditingUnit(null);
-                    }}
-                    onSaved={(savedUnit) => fetchUnits(undefined, savedUnit)}
                 />
             )}
 

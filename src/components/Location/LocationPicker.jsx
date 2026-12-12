@@ -3,6 +3,13 @@ import { useState, useEffect } from "react";
 import { Search, Map as MapIcon, Loader2 } from "lucide-react";
 import { useAlert } from "../../context/AlertContext";
 import L from "leaflet";
+import {
+  CEBU_DEFAULT_CENTER,
+  CEBU_MAX_BOUNDS,
+  CEBU_MIN_ZOOM,
+  CEBU_MAX_BOUNDS_VISCOSITY,
+  CEBU_NOMINATIM_VIEWBOX,
+} from "../../utils/mapBounds";
 
 // Fix marker icons
 delete L.Icon.Default.prototype._getIconUrl;
@@ -27,7 +34,7 @@ function Recenter({ position }) {
   return null;
 }
 
-export default function LocationPicker({ position, onSelect, defaultCenter = [10.3157, 123.8854] }) {
+export default function LocationPicker({ position, onSelect, defaultCenter = CEBU_DEFAULT_CENTER }) {
   const [search, setSearch] = useState("");
   const [searching, setSearching] = useState(false);
   const { showAlert } = useAlert();
@@ -37,13 +44,13 @@ export default function LocationPicker({ position, onSelect, defaultCenter = [10
     setSearching(true);
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(search)}`,
+        `https://nominatim.openstreetmap.org/search?format=json&viewbox=${CEBU_NOMINATIM_VIEWBOX}&bounded=1&q=${encodeURIComponent(search)}`,
         { headers: { "User-Agent": "EvacTrack/1.0 (klintruales11@gmail.com)" } }
       );
       const data = await res.json();
       if (data.length > 0) {
         onSelect({ lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) });
-      } else { showAlert("Location not found", "Search Failed", "warning"); }
+      } else { showAlert("Location not found in Cebu", "Search Failed", "warning"); }
     } catch (err) { console.error(err); } 
     finally { setSearching(false); }
   };
@@ -57,14 +64,20 @@ export default function LocationPicker({ position, onSelect, defaultCenter = [10
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-            placeholder="Search address or landmark..."
-            className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm shadow-xl focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleSearch();
+              }
+            }}
+            placeholder="Search address or landmark in Cebu..."
+            className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-[2px] text-sm shadow-xl focus:ring-2 focus:ring-blue-500/15 focus:border-blue-500 outline-none transition-all"
           />
         </div>
         <button
+          type="button"
           onClick={handleSearch}
-          className="px-4 py-2.5 bg-slate-900 text-white rounded-xl shadow-xl hover:bg-slate-800 active:scale-95 transition-all"
+          className="px-4 py-2.5 bg-slate-900 text-white rounded-[2px] shadow-xl hover:bg-slate-800 active:scale-95 transition-all"
         >
           {searching ? <Loader2 size={18} className="animate-spin" /> : <MapIcon size={18} />}
         </button>
@@ -75,6 +88,9 @@ export default function LocationPicker({ position, onSelect, defaultCenter = [10
         <MapContainer
           center={position ? [position.lat, position.lng] : defaultCenter}
           zoom={13}
+          minZoom={CEBU_MIN_ZOOM}
+          maxBounds={CEBU_MAX_BOUNDS}
+          maxBoundsViscosity={CEBU_MAX_BOUNDS_VISCOSITY}
           zoomControl={false} // Clean UI
           style={{ height: "100%", width: "100%" }}
         >

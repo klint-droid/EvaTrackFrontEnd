@@ -141,7 +141,7 @@ export default function RequestsListView({
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 truncate flex items-center gap-2 mt-0.5">
                     {req.quantity ? (
-                      <span className="font-extrabold text-blue-600 dark:text-blue-400">{req.quantity.toLocaleString()} units</span>
+                      <span className="font-extrabold text-blue-600 dark:text-blue-400">{req.quantity.toLocaleString()} {req.unit || 'units'}</span>
                     ) : null}
                     {req.description && (
                       <>

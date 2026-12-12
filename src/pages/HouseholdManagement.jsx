@@ -1,10 +1,18 @@
 /* eslint-disable react-refresh/only-export-components */
 import {
+    ArrowLeft,
     Edit3,
     Home,
+    X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+    validateRequiredText,
+    validateOptionalPhone,
+    validatePositiveInteger,
+    hasErrors,
+} from "../utils/formValidation";
 
 import { getCenters } from "../api/evacuation/getCenters";
 import { deleteHousehold } from "../api/households/deleteHousehold";
@@ -15,7 +23,7 @@ import { useUserStore } from "../store/useUserStore";
 import { useAlert } from "../context/AlertContext";
 import { Table, TableHeader, TableRow, TableHead, TableCell, RowMenu } from "../ui/Table";
 import { Input } from "../ui/Input";
-import { Modal } from "../ui/Modal";
+import FormPopup from "../components/ui/FormPopup";
 import { TableLayout } from "../components/ui/TableLayout";
 import { StatCard } from "../components/ui/StatCard";
 import { Pagination } from "../components/ui/Pagination";
@@ -43,6 +51,19 @@ export default function HouseholdManagement() {
     const [pagination, setPagination] = useState(householdsCache?.pagination || {});
     const [loading, setLoading] = useState(!householdsCache);
     const [editingHousehold, setEditingHousehold] = useState(null);
+
+    const editErrors = useMemo(() => {
+        if (!editingHousehold) return {};
+        return {
+            household_name: validateRequiredText(editingHousehold.household_name, "Household name", { max: 255 }),
+            contact_number: validateOptionalPhone(editingHousehold.contact_number),
+            member_count: String(editingHousehold.member_count ?? "").trim()
+                ? validatePositiveInteger(editingHousehold.member_count, "Member count", { min: 1, max: 100 })
+                : null,
+        };
+    }, [editingHousehold]);
+
+    const isEditHouseholdValid = editingHousehold ? !hasErrors(editErrors) : false;
     const [activeTab, setActiveTab] = useState("all");
 
     // Persisted tracking of newly registered household IDs in this session
@@ -515,91 +536,124 @@ export default function HouseholdManagement() {
                 </Table>
             </TableLayout>
 
-            {/* EDIT MODAL */}
-            <Modal
-                isOpen={!!editingHousehold}
-                onClose={() => setEditingHousehold(null)}
-                title={
-                    <div className="flex items-center gap-2">
-                        <Edit3 size={16} className="text-blue-600" /> Edit Household
-                    </div>
-                }
-            >
+            {/* EDIT HOUSEHOLD POP-UP FORM */}
+            <FormPopup isOpen={!!editingHousehold} maxWidth="max-w-2xl">
                 {editingHousehold && (
-                    <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
-                        {/* Basic Info */}
-                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Basic Info</p>
-
-                        <div className="space-y-1">
-                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Household Name</label>
-                            <Input
-                                value={editingHousehold.household_name || ''}
-                                onChange={e => setEditingHousehold({ ...editingHousehold, household_name: e.target.value })}
-                            />
-                        </div>
-
-                        <div className="space-y-1">
-                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Contact Number</label>
-                            <Input
-                                value={editingHousehold.contact_number || ''}
-                                onChange={e => setEditingHousehold({ ...editingHousehold, contact_number: e.target.value })}
-                            />
-                        </div>
-
-                        <div className="space-y-1">
-                            <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">Member Count</label>
-                            <Input
-                                type="number"
-                                min="1"
-                                value={editingHousehold.member_count || ''}
-                                onChange={e => setEditingHousehold({ ...editingHousehold, member_count: e.target.value })}
-                            />
-                        </div>
-
-                        {/* Address */}
-                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest pt-2">Address</p>
-
-                        {[
-                            { key: 'street', label: 'Street' },
-                            { key: 'purok', label: 'Purok' },
-                            { key: 'barangay', label: 'Barangay' },
-                            { key: 'city', label: 'City' },
-                            { key: 'province', label: 'Province' },
-                        ].map(field => (
-                            <div key={field.key} className="space-y-1">
-                                <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest px-1">
-                                    {field.label}
-                                </label>
-                                <Input
-                                    value={editingHousehold.address?.[field.key] || ''}
-                                    onChange={e => setEditingHousehold({
-                                        ...editingHousehold,
-                                        address: {
-                                            ...editingHousehold.address,
-                                            [field.key]: e.target.value
-                                        }
-                                    })}
-                                />
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            handleUpdate();
+                        }}
+                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2px] shadow-2xl w-full max-h-[92vh] flex flex-col overflow-hidden text-left"
+                    >
+                        <div className="px-6 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
+                            <div className="flex items-center gap-2">
+                                <Edit3 size={16} className="text-blue-600" />
+                                <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
+                                    Edit Household
+                                </h2>
                             </div>
-                        ))}
-
-                        <div className="pt-4 flex justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
                             <button
+                                type="button"
                                 onClick={() => setEditingHousehold(null)}
-                                className="text-[10px] font-bold text-slate-400 uppercase tracking-widest"
+                                aria-label="Close form"
+                                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-[2px] hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
                             >
-                                Cancel
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-5 overflow-y-auto flex-1">
+                            {/* Basic Info */}
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Basic Info</p>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="sm:col-span-2 space-y-1">
+                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-0.5">
+                                        Household Name <span className="text-rose-500">*</span>
+                                    </label>
+                                    <Input
+                                        maxLength={255}
+                                        value={editingHousehold.household_name || ''}
+                                        onChange={e => setEditingHousehold({ ...editingHousehold, household_name: e.target.value })}
+                                        error={editErrors.household_name}
+                                    />
+                                </div>
+
+                                <div className="space-y-1">
+                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-0.5">Contact Number</label>
+                                    <Input
+                                        type="tel"
+                                        value={editingHousehold.contact_number || ''}
+                                        onChange={e => setEditingHousehold({ ...editingHousehold, contact_number: e.target.value })}
+                                        error={editErrors.contact_number}
+                                    />
+                                </div>
+
+                                <div className="space-y-1">
+                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-0.5">Member Count</label>
+                                    <Input
+                                        type="number"
+                                        min="1"
+                                        max="100"
+                                        step="1"
+                                        value={editingHousehold.member_count || ''}
+                                        onChange={e => setEditingHousehold({ ...editingHousehold, member_count: e.target.value })}
+                                        error={editErrors.member_count}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Address */}
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest pt-2">Address</p>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                {[
+                                    { key: 'street', label: 'Street' },
+                                    { key: 'purok', label: 'Purok' },
+                                    { key: 'barangay', label: 'Barangay' },
+                                    { key: 'city', label: 'City' },
+                                    { key: 'province', label: 'Province' },
+                                ].map(field => (
+                                    <div key={field.key} className="space-y-1">
+                                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-0.5">
+                                            {field.label}
+                                        </label>
+                                        <Input
+                                            value={editingHousehold.address?.[field.key] || ''}
+                                            onChange={e => setEditingHousehold({
+                                                ...editingHousehold,
+                                                address: {
+                                                    ...editingHousehold.address,
+                                                    [field.key]: e.target.value
+                                                }
+                                            })}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="px-6 py-4 flex justify-end gap-3 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setEditingHousehold(null)}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-[2px] transition-colors"
+                            >
+                                <ArrowLeft size={13} />
+                                <span>Back</span>
                             </button>
                             <button
-                                onClick={handleUpdate}
-                                className="px-5 py-2 bg-blue-600 text-white text-[10px] font-black rounded-lg shadow-lg dark:shadow-none uppercase tracking-wider hover:bg-blue-700 active:scale-95 transition-all"
+                                type="submit"
+                                disabled={!isEditHouseholdValid}
+                                className="px-5 py-2 bg-blue-600 text-white text-xs font-bold rounded-[2px] shadow-xs hover:bg-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 Save Changes
                             </button>
                         </div>
-                    </div>
+                    </form>
                 )}
-            </Modal>
+            </FormPopup>
         </div>
     );
 }

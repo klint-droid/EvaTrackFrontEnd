@@ -5,7 +5,7 @@ import { AlertTriangle, Trash2, CheckCircle2, Info, X, Loader2 } from "lucide-re
 /**
  * AlertConfirmModal Component
  *
- * Matches the RequestModal / ReportModal design language across EvaTrack:
+ * Matches the RequestForm / ReportForm design language across EvaTrack:
  * - Compact header with title, subtitle, and close button
  * - Clean body with status badge/icon, message, and optional custom children
  * - Right-aligned footer action buttons
@@ -62,12 +62,11 @@ function AlertConfirmModal({
     <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        onClick={!isLoading ? onClose : undefined}
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
       />
 
-      {/* Modal Container (matches RequestModal style) */}
-      <div className="relative bg-white dark:bg-[#0f1623] border border-slate-200 dark:border-[#1e2a3d] rounded-xl shadow-2xl w-full max-w-md animate-in fade-in zoom-in-95 duration-150 overflow-hidden text-left font-sans">
+      {/* Modal Container (matches EvaTrack design language) */}
+      <div className="relative bg-white dark:bg-[#0f1623] border border-slate-200 dark:border-[#1e2a3d] rounded-2xl shadow-2xl w-full max-w-md animate-in fade-in zoom-in-95 duration-150 overflow-hidden text-left font-sans">
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-[#1e2a3d]">

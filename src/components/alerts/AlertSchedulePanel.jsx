@@ -108,7 +108,7 @@ export default function AlertSchedulePanel({
     };
 
     return (
-        <div className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-5">
+        <div className="space-y-4">
             <div>
                 <h4 className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
                     <Clock size={16} className="text-blue-600 dark:text-blue-400" />
@@ -123,10 +123,10 @@ export default function AlertSchedulePanel({
                 <button
                     type="button"
                     onClick={() => toggleScheduleMode('now')}
-                    className={`p-3 rounded-xl border-2 text-left transition-all ${
+                    className={`p-3 rounded-[2px] border text-left transition-all ${
                         !isScheduled
-                            ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 text-blue-900 dark:text-blue-100'
-                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-slate-300'
+                            ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 text-blue-900 dark:text-blue-100 ring-1 ring-blue-500/20'
+                            : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-slate-400'
                     }`}
                 >
                     <div className="flex items-center justify-between">
@@ -141,10 +141,10 @@ export default function AlertSchedulePanel({
                 <button
                     type="button"
                     onClick={() => toggleScheduleMode('later')}
-                    className={`p-3 rounded-xl border-2 text-left transition-all ${
+                    className={`p-3 rounded-[2px] border text-left transition-all ${
                         isScheduled
-                            ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 text-blue-900 dark:text-blue-100'
-                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-slate-300'
+                            ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 text-blue-900 dark:text-blue-100 ring-1 ring-blue-500/20'
+                            : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-slate-400'
                     }`}
                 >
                     <div className="flex items-center justify-between">
@@ -158,7 +158,7 @@ export default function AlertSchedulePanel({
             </div>
 
             {isScheduled && (
-                <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl space-y-2 animate-in slide-in-from-top-2">
+                <div className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-[2px] space-y-2 animate-in slide-in-from-top-2">
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                         <Calendar size={14} className="text-blue-600" />
                         <span>Pick Date and Time for First Broadcast:</span>
@@ -167,7 +167,7 @@ export default function AlertSchedulePanel({
                         type="datetime-local"
                         value={form.scheduled_at}
                         onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })}
-                        className="w-full p-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 dark:text-slate-100"
+                        className="w-full p-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-[2px] text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 dark:text-slate-100"
                     />
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                         The alert will automatically be dispatched when this date and time arrives.
@@ -176,7 +176,7 @@ export default function AlertSchedulePanel({
             )}
 
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 hover:bg-slate-100/60 dark:hover:bg-slate-800/60 transition-colors">
+                <label className="flex items-start gap-3 cursor-pointer p-3 rounded-[2px] bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
                     <input
                         type="checkbox"
                         checked={form.is_recurring}
@@ -197,7 +197,7 @@ export default function AlertSchedulePanel({
                 </label>
 
                 {form.is_recurring && (
-                    <div className="mt-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-4 space-y-4 animate-in slide-in-from-top-2">
+                    <div className="mt-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-[2px] p-4 space-y-4 animate-in slide-in-from-top-2">
                         <div className="space-y-2">
                             <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-between">
                                 <span>How often should it repeat?</span>
@@ -211,7 +211,7 @@ export default function AlertSchedulePanel({
                                         key={opt.key}
                                         type="button"
                                         onClick={() => setForm({ ...form, recurrence_type: opt.key })}
-                                        className={`p-2.5 rounded-lg border text-center transition-all ${
+                                        className={`p-2.5 rounded-[2px] border text-center transition-all ${
                                             form.recurrence_type === opt.key
                                                 ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
                                                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'
@@ -250,14 +250,14 @@ export default function AlertSchedulePanel({
                                                     const val = Math.max(1, parseInt(e.target.value, 10) || 1);
                                                     setForm({ ...form, recurrence_interval_value: val });
                                                 }}
-                                                className="w-20 p-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-sm font-bold text-center text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                                className="w-20 p-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-[2px] text-sm font-bold text-center text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                             />
                                             <select
                                                 value={form.recurrence_interval_unit}
                                                 onChange={(e) =>
                                                     setForm({ ...form, recurrence_interval_unit: e.target.value })
                                                 }
-                                                className="p-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-sm font-semibold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                                className="p-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-[2px] text-sm font-semibold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                             >
                                                 <option value="minutes">Minutes</option>
                                                 <option value="hours">Hours</option>
@@ -366,7 +366,7 @@ export default function AlertSchedulePanel({
                                 type="datetime-local"
                                 value={form.recurrence_end_at}
                                 onChange={(e) => setForm({ ...form, recurrence_end_at: e.target.value })}
-                                className="w-full p-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 dark:text-slate-100"
+                                className="w-full p-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-[2px] text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-800 dark:text-slate-100"
                             />
                         </div>
 

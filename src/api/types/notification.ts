@@ -3,13 +3,12 @@ import type { Household } from './household';
 
 /**
  * Represents an individual target recipient record for an alert.
- * Maps the notification to a specific household and tracks read and acknowledgement timestamps.
+ * Maps the notification to a specific household and tracks acknowledgement timestamps.
  */
 export interface NotificationRecipient {
   id: number;
   notification_id: number;
   household_id: string;
-  read_at: string | null;
   acknowledged_at: string | null;
   household: Household;
 }
@@ -34,7 +33,7 @@ export interface NotificationStatus {
 
 /**
  * Represents an individual delivery log record, tracking the communication channel,
- * delivery status, retry count, and external SMS/Push gateway message IDs.
+ * delivery status, and external SMS/Push gateway message IDs.
  */
 export interface NotificationLog {
   log_id: number;
@@ -43,7 +42,6 @@ export interface NotificationLog {
   channel_id: number;
   status_id: number;
   sent_at: string | null;
-  retry_count: number | null;
   external_message_id: string | null;
   channel: string | null; 
   status: string | null;
@@ -55,6 +53,7 @@ export interface NotificationLog {
  */
 export interface NotificationBase {
   notif_id: number;
+  title?: string | null;
   message: string | null;
   sent_by: string | null;
   evacuation_event_id: string | null;

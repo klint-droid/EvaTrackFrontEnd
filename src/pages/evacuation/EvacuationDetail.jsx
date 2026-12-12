@@ -7,6 +7,7 @@ import EvacuationStats from '../../components/evacuation/detail/EvacuationStats'
 import UnitsTableTab from '../../components/evacuation/detail/UnitsTableTab';
 import EvacuatedHouseholdsTab from '../../components/evacuation/detail/EvacuatedHouseholdsTab';
 import EvacuationModals from '../../components/evacuation/detail/EvacuationModals';
+import UnitForm from '../../components/units/UnitForm';
 
 /**
  * Page: EvacuationDetail
@@ -300,6 +301,21 @@ export default function EvacuationDetail() {
                         }}
                         setDeleteRecordModal={setDeleteRecordModal}
                         formatDateTime={formatDateTime}
+                    />
+                )}
+
+                {/* Add / Edit Unit Pop-up Form */}
+                {unitModal && center && (
+                    <UnitForm
+                        centerId={id}
+                        unit={editingUnit}
+                        units={units}
+                        centerCapacity={center.capacity}
+                        onClose={() => {
+                            setUnitModal(false);
+                            setEditingUnit(null);
+                        }}
+                        onSaved={(savedUnit) => fetchUnits(undefined, savedUnit)}
                     />
                 )}
             </div>

@@ -4,7 +4,7 @@ import AlertConfirmModal from "../components/AlertConfirmModal";
 import UserStats from "../components/userManagement/UserStats";
 import UserTable from "../components/userManagement/UserTable";
 import UserDetailsDrawer from "../components/userManagement/UserDetailsDrawer";
-import UserModal from "../components/userManagement/UserModal";
+import UserForm from "../components/userManagement/UserForm";
 import { useUserManagement } from "../hooks/useUserManagement";
 import { TableLayout } from "../components/ui/TableLayout";
 import { TableTabs } from "../components/ui/TableTabs";
@@ -215,8 +215,8 @@ const UserManagement = () => {
         formatPhone={formatPhone}
       />
 
-      {/* ─── Create Personnel Modal ─── */}
-      <UserModal
+      {/* ─── Create Personnel Pop-up Form ─── */}
+      <UserForm
         isOpen={showCreateModal}
         isEditMode={false}
         onClose={() => setShowCreateModal(false)}
@@ -228,8 +228,8 @@ const UserManagement = () => {
         onConfirm={triggerCreateUser}
       />
 
-      {/* ─── Edit Personnel Modal ─── */}
-      <UserModal
+      {/* ─── Edit Personnel Pop-up Form ─── */}
+      <UserForm
         isOpen={!!editingUser}
         isEditMode={true}
         onClose={() => setEditingUser(null)}

@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { X, Loader2, User, Users, ShieldAlert, Check, UserPlus, UserCheck } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { X, Loader2, User, Users, ShieldAlert, Check, UserPlus, UserCheck, ArrowLeft } from 'lucide-react';
 import { getLookups } from '../../api/lookups/getLookups';
+import AutoSaveIndicator from '../ui/AutoSaveIndicator';
+import FormPopup from '../ui/FormPopup';
+import { loadSavedDraft, useAutoSaveForm } from '../../hooks/useAutoSaveForm';
+import { validateRequiredText, validateBirthDate, hasErrors } from '../../utils/formValidation';
 import {
     calculateAgeFromBirthDate,
     isChildGroup,
@@ -22,12 +25,37 @@ const EMPTY_FORM = {
     vulnerable_group_ids: [],
 };
 
-export default function MemberModal({ open, onClose, onSave, editingMember }) {
+export default function MemberForm({ open, onClose, onSave, editingMember }) {
     const [form, setForm] = useState(EMPTY_FORM);
     const [lookups, setLookups] = useState(null);
     const [loadingLookups, setLoadingLookups] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
+    const [restoredDraft, setRestoredDraft] = useState(false);
+    const [touched, setTouched] = useState({});
+
+    const validationErrors = useMemo(
+        () => ({
+            first_name: validateRequiredText(form.first_name, 'First name', { max: 100 }),
+            last_name: validateRequiredText(form.last_name, 'Last name', { max: 100 }),
+            birth_date: validateBirthDate(form.birth_date, { required: true }),
+        }),
+        [form.first_name, form.last_name, form.birth_date]
+    );
+    const isFormValid = !hasErrors(validationErrors);
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    const { saveStatus, clearDraft } = useAutoSaveForm({
+        storageKey: 'add_household_member',
+        data: form,
+        enabled: Boolean(open && !editingMember && !saving),
+        initialRestored: restoredDraft,
+        isEmpty: (d) =>
+            !String(d.first_name || '').trim() &&
+            !String(d.middle_name || '').trim() &&
+            !String(d.last_name || '').trim() &&
+            !String(d.birth_date || '').trim(),
+    });
 
     // Fetch lookups once on mount
     useEffect(() => {
@@ -59,10 +87,13 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                 vulnerable_group_ids: editingMember.vulnerable_groups?.map(v => v.id) || [],
             });
         } else {
-            setForm(EMPTY_FORM);
+            const saved = loadSavedDraft('add_household_member', EMPTY_FORM);
+            setRestoredDraft(saved.restored);
+            setForm(saved.data || EMPTY_FORM);
         }
 
         setError(null);
+        setTouched({});
     }, [editingMember, open]);
 
     const computedAge = calculateAgeFromBirthDate(form.birth_date);
@@ -100,9 +131,12 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
         }));
     };
 
-    const handleSubmit = async () => {
-        if (!form.first_name || !form.last_name || !form.birth_date) {
-            setError('First name, last name, and birth date are required.');
+    const handleSubmit = async (e) => {
+        e?.preventDefault();
+        setTouched({ first_name: true, last_name: true, birth_date: true });
+        if (!isFormValid) {
+            const firstErr = Object.values(validationErrors).find(Boolean);
+            setError(firstErr || 'First name, last name, and a valid birth date are required.');
             return;
         }
 
@@ -110,7 +144,15 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
         setError(null);
 
         try {
-            await onSave(form);
+            await onSave({
+                ...form,
+                first_name: form.first_name.trim(),
+                middle_name: form.middle_name?.trim() || '',
+                last_name: form.last_name.trim(),
+            });
+            if (!editingMember) {
+                clearDraft();
+            }
             onClose();
         } catch (err) {
             setError(err.response?.data?.message || 'Failed to save member.');
@@ -121,20 +163,18 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
 
     if (!open) return null;
 
-    return createPortal(
-        <div className="fixed inset-0 w-screen h-screen flex justify-center items-center z-[9999] p-4 sm:p-6 overflow-y-auto">
-            <div
-                className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
-                onClick={onClose}
-            />
-
-            <div className="relative bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-2xl lg:max-w-3xl overflow-hidden animate-in zoom-in-95 duration-200 border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh] my-auto text-left">
+    return (
+        <FormPopup isOpen={open} maxWidth="max-w-3xl">
+            <form
+                onSubmit={handleSubmit}
+                className="bg-white dark:bg-slate-900 rounded-[2px] shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-h-[92vh] flex flex-col overflow-hidden text-left"
+            >
 
                 {/* Header */}
-                <div className="px-6 sm:px-7 py-4 sm:py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/40">
+                <div className="px-6 sm:px-7 py-4 sm:py-5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/60 flex items-center justify-center flex-shrink-0">
-                            {editingMember ? <UserCheck size={20} /> : <UserPlus size={20} />}
+                        <div className="w-9 h-9 rounded-[2px] bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800/60 flex items-center justify-center flex-shrink-0">
+                            {editingMember ? <UserCheck size={18} /> : <UserPlus size={18} />}
                         </div>
                         <div>
                             <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
@@ -149,17 +189,17 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                     <button
                         type="button"
                         onClick={onClose}
-                        className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all cursor-pointer"
-                        title="Close modal"
+                        aria-label="Close form"
+                        className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-[2px] transition-all cursor-pointer shrink-0"
                     >
                         <X size={18} />
                     </button>
                 </div>
 
                 {/* Body */}
-                <div className="p-6 sm:p-7 space-y-6 overflow-y-auto max-h-[calc(90vh-140px)]">
+                <div className="p-6 sm:p-7 space-y-6 overflow-y-auto flex-1">
                     {error && (
-                        <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
+                        <div className="p-3.5 rounded-[2px] bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-500 flex-shrink-0" />
                             <span>{error}</span>
                         </div>
@@ -186,11 +226,23 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                                         </label>
                                         <input
                                             type="text"
+                                            maxLength={100}
                                             placeholder="e.g. Juan"
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                            className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border rounded-[2px] text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:ring-2 transition-all ${
+                                                touched.first_name && validationErrors.first_name
+                                                    ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/15'
+                                                    : 'border-slate-300 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-500/15'
+                                            }`}
                                             value={form.first_name}
-                                            onChange={e => setForm({ ...form, first_name: e.target.value })}
+                                            onBlur={() => setTouched(t => ({ ...t, first_name: true }))}
+                                            onChange={e => {
+                                                setForm({ ...form, first_name: e.target.value });
+                                                setTouched(t => ({ ...t, first_name: true }));
+                                            }}
                                         />
+                                        {touched.first_name && validationErrors.first_name && (
+                                            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{validationErrors.first_name}</p>
+                                        )}
                                     </div>
 
                                     <div className="space-y-1">
@@ -199,8 +251,9 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                                         </label>
                                         <input
                                             type="text"
+                                            maxLength={100}
                                             placeholder="e.g. Reyes"
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-[2px] text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:ring-2 focus:ring-blue-500/15 focus:border-blue-500 transition-all"
                                             value={form.middle_name}
                                             onChange={e => setForm({ ...form, middle_name: e.target.value })}
                                         />
@@ -212,11 +265,23 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                                         </label>
                                         <input
                                             type="text"
+                                            maxLength={100}
                                             placeholder="e.g. Dela Cruz"
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                            className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border rounded-[2px] text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none focus:ring-2 transition-all ${
+                                                touched.last_name && validationErrors.last_name
+                                                    ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/15'
+                                                    : 'border-slate-300 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-500/15'
+                                            }`}
                                             value={form.last_name}
-                                            onChange={e => setForm({ ...form, last_name: e.target.value })}
+                                            onBlur={() => setTouched(t => ({ ...t, last_name: true }))}
+                                            onChange={e => {
+                                                setForm({ ...form, last_name: e.target.value });
+                                                setTouched(t => ({ ...t, last_name: true }));
+                                            }}
                                         />
+                                        {touched.last_name && validationErrors.last_name && (
+                                            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{validationErrors.last_name}</p>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -236,10 +301,22 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                                         </label>
                                         <input
                                             type="date"
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all"
+                                            max={todayStr}
+                                            className={`w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border rounded-[2px] text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 transition-all ${
+                                                touched.birth_date && validationErrors.birth_date
+                                                    ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/15'
+                                                    : 'border-slate-300 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-500/15'
+                                            }`}
                                             value={form.birth_date}
-                                            onChange={e => setForm({ ...form, birth_date: e.target.value })}
+                                            onBlur={() => setTouched(t => ({ ...t, birth_date: true }))}
+                                            onChange={e => {
+                                                setForm({ ...form, birth_date: e.target.value });
+                                                setTouched(t => ({ ...t, birth_date: true }));
+                                            }}
                                         />
+                                        {touched.birth_date && validationErrors.birth_date && (
+                                            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{validationErrors.birth_date}</p>
+                                        )}
                                     </div>
 
                                     {/* Gender Dropdown */}
@@ -248,7 +325,7 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                                             Gender
                                         </label>
                                         <select
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all cursor-pointer"
+                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-[2px] text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500/15 focus:border-blue-500 transition-all cursor-pointer"
                                             value={form.gender_id}
                                             onChange={e => setForm({ ...form, gender_id: Number(e.target.value) })}
                                         >
@@ -265,7 +342,7 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                                             Civil Status
                                         </label>
                                         <select
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all cursor-pointer"
+                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-[2px] text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500/15 focus:border-blue-500 transition-all cursor-pointer"
                                             value={form.civil_status_id}
                                             onChange={e => setForm({ ...form, civil_status_id: Number(e.target.value) })}
                                         >
@@ -282,7 +359,7 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                                             Relation to Head
                                         </label>
                                         <select
-                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all cursor-pointer"
+                                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-[2px] text-xs sm:text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-blue-500/15 focus:border-blue-500 transition-all cursor-pointer"
                                             value={form.relationship_id}
                                             onChange={e => setForm({ ...form, relationship_id: Number(e.target.value) })}
                                         >
@@ -303,7 +380,7 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                                         <span>Vulnerable Groups / Special Needs</span>
                                     </p>
                                     {form.vulnerable_group_ids.length > 0 && (
-                                        <span className="text-[10px] font-extrabold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800/50">
+                                        <span className="text-[10px] font-extrabold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-[2px] border border-blue-200 dark:border-blue-800/50">
                                             {form.vulnerable_group_ids.length} selected
                                         </span>
                                     )}
@@ -328,14 +405,14 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                                                         : undefined
                                                 }
                                                 onClick={() => handleVulnerableToggle(v)}
-                                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl border transition-all ${
+                                                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-[2px] border transition-all ${
                                                     isDisabled
                                                         ? checked
-                                                            ? 'bg-blue-600/90 text-white border-blue-600 shadow-sm cursor-not-allowed opacity-90'
+                                                            ? 'bg-blue-600/90 text-white border-blue-600 shadow-xs cursor-not-allowed opacity-90'
                                                             : 'bg-slate-100 dark:bg-slate-800/30 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800 cursor-not-allowed opacity-65'
                                                         : checked
-                                                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/20 cursor-pointer'
-                                                        : 'bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/20 cursor-pointer'
+                                                        ? 'bg-blue-600 text-white border-blue-600 shadow-xs cursor-pointer'
+                                                        : 'bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/20 cursor-pointer'
                                                 }`}
                                             >
                                                 {checked ? (
@@ -357,27 +434,29 @@ export default function MemberModal({ open, onClose, onSave, editingMember }) {
                 </div>
 
                 {/* Footer */}
-                <div className="px-6 sm:px-7 py-4 bg-slate-50/80 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all cursor-pointer"
-                    >
-                        Cancel
-                    </button>
+                <div className="px-6 sm:px-7 py-4 bg-slate-50/80 dark:bg-slate-800/60 border-t border-slate-200/80 dark:border-slate-800 shrink-0 flex flex-wrap items-center justify-between gap-3">
+                    <div>{!editingMember && <AutoSaveIndicator status={saveStatus} />}</div>
+                    <div className="flex items-center gap-3 ml-auto">
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-[2px] transition-all cursor-pointer"
+                        >
+                            <ArrowLeft size={13} />
+                            <span>Back</span>
+                        </button>
 
-                    <button
-                        type="button"
-                        onClick={handleSubmit}
-                        disabled={saving || loadingLookups}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-600/20 active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
-                    >
-                        {saving && <Loader2 size={14} className="animate-spin" />}
-                        <span>{saving ? 'Saving...' : editingMember ? 'Save Changes' : 'Add Member'}</span>
-                    </button>
+                        <button
+                            type="submit"
+                            disabled={saving || loadingLookups || !isFormValid}
+                            className="inline-flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-[2px] shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                            {saving && <Loader2 size={14} className="animate-spin" />}
+                            <span>{saving ? 'Saving...' : editingMember ? 'Save Changes' : 'Add Member'}</span>
+                        </button>
+                    </div>
                 </div>
-            </div>
-        </div>,
-        document.body
+            </form>
+        </FormPopup>
     );
 }

@@ -10,7 +10,7 @@ import { getAlerts } from '../api/alerts/getAlerts';
 import { cancelAlert } from '../api/alerts/cancelAlert';
 import { getEvents } from '../api/events/getEvents';
 import { can } from '../utils/roles';
-import CreateAlertModal from '../components/alerts/CreateAlertModal';
+import CreateAlertForm from '../components/alerts/CreateAlertForm';
 import AlertDetailModal from '../components/alerts/AlertDetailModal';
 import { useAlert } from '../context/AlertContext';
 import { Table, TableHeader, TableRow, TableHead, TableCell, RowMenu, StatusBadge } from '../ui/Table';
@@ -18,7 +18,8 @@ import { TableLayout } from '../components/ui/TableLayout';
 import Pagination from '../components/ui/Pagination';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
-import { Megaphone } from "lucide-react";
+import { Megaphone, Building2 } from "lucide-react";
+import { parseAlertMessage } from '../utils/alertMessageParser';
 
 // Module-level cache to persist alerts data across route navigation
 let alertsCache = null;
@@ -163,7 +164,7 @@ export default function EvacuationAlerts() {
                         </p>
                     </div>
                     {canCreate && (
-                        <button type="button" onClick={() => setCreateModal(true)} className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 transition-all active:scale-[0.98]"><Megaphone size={15} /><span>Create Broadcast Alert</span></button>
+                        <button type="button" onClick={() => { setDetailId(null); setCreateModal(true); }} className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 transition-all active:scale-[0.98]"><Megaphone size={15} /><span>Create Broadcast Alert</span></button>
                     )}
                 </div>
 
@@ -262,9 +263,22 @@ export default function EvacuationAlerts() {
                                     onClick={() => setDetailId(alert.notif_id)}
                                 >
                                     <TableCell className="max-w-xs">
-                                        <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate leading-snug">
-                                            {alert.message}
-                                        </p>
+                                        {(() => {
+                                            const { mainMessage, centerStatuses } = parseAlertMessage(alert.message);
+                                            return (
+                                                <div className="space-y-1">
+                                                    <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate leading-snug">
+                                                        {mainMessage || alert.message}
+                                                    </p>
+                                                    {centerStatuses.length > 0 && (
+                                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded-[2px] bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/60">
+                                                            <Building2 size={10} />
+                                                            <span>Center Status ({centerStatuses.length})</span>
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            );
+                                        })()}
                                     </TableCell>
                                     <TableCell>
                                         {(alert.center?.evacuation_center_id || alert.evacuation_center_id) ? (
@@ -387,9 +401,9 @@ export default function EvacuationAlerts() {
                 onCancelRecurring={handleCancel}
             />
 
-            {/* Modals */}
+            {/* Pop-up Form */}
             {createModal && (
-                <CreateAlertModal
+                <CreateAlertForm
                     onClose={() => setCreateModal(false)}
                     onSent={() => {
                         alertsCache = null;

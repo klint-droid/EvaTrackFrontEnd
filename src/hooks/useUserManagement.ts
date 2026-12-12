@@ -9,6 +9,7 @@ import { assignCenter } from "../api/users/assignCenter";
 import { getCenters } from "../api/evacuation/getCenters";
 import { useUserStore } from "../store/useUserStore";
 import { useAlert } from "../context/AlertContext";
+import { removeSavedDraft } from "./useAutoSaveForm";
 
 interface UserFormState {
   first_name: string;
@@ -162,6 +163,7 @@ export const useUserManagement = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       setShowCreateModal(false);
+      removeSavedDraft("register_personnel");
       setNewUser({ first_name: "", last_name: "", email: "", password: "", role: "evac_personnel", contact_number: "", assigned_center_id: "" });
       setCreateConfirmState({ isOpen: false, isLoading: false });
     },

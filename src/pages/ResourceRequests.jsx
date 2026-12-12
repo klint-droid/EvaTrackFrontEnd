@@ -6,7 +6,7 @@ import {
   RefreshCw, AlertTriangle, MapPin, Layers, ChevronDown, X
 } from 'lucide-react';
 import RequestsListView from '../components/resourceRequests/RequestsListView';
-import RequestModal from '../components/resourceRequests/RequestModal';
+import RequestForm from '../components/resourceRequests/RequestForm';
 import KanbanBoard from '../components/resourceRequests/KanbanBoard';
 import { useResourceRequests } from '../hooks/useResourceRequests';
 import ViewRequestDetailsModal from '../components/resourceRequests/ViewRequestDetailsModal';
@@ -420,8 +420,8 @@ export default function ResourceRequests() {
         }}
       />
 
-      {/* ─── Create Request Modal ─── */}
-      <RequestModal 
+      {/* ─── Create Request Pop-up Form ─── */}
+      <RequestForm 
         modalOpen={modalOpen}
         setModalOpen={setModalOpen}
         form={form}

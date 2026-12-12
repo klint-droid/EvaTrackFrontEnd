@@ -1,6 +1,12 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { MapContainer, TileLayer, Marker, Tooltip, useMap } from "react-leaflet";
+import {
+  CEBU_DEFAULT_CENTER,
+  CEBU_MAX_BOUNDS,
+  CEBU_MIN_ZOOM,
+  CEBU_MAX_BOUNDS_VISCOSITY,
+} from "../utils/mapBounds";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import Logo from "../assets/evatrack_logo_horizontal.svg";
@@ -266,8 +272,11 @@ const Landing = () => {
                 {/* Map area */}
                 <div className="relative h-[340px] sm:h-[380px] z-10 bg-[#0F1A2E]">
                   <MapContainer
-                    center={[10.3157, 123.8854]}
+                    center={CEBU_DEFAULT_CENTER}
                     zoom={14}
+                    minZoom={CEBU_MIN_ZOOM}
+                    maxBounds={CEBU_MAX_BOUNDS}
+                    maxBoundsViscosity={CEBU_MAX_BOUNDS_VISCOSITY}
                     scrollWheelZoom={true}
                     className="h-full w-full bg-[#0F1A2E]"
                     zoomControl={false}

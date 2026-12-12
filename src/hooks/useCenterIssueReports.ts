@@ -10,13 +10,13 @@ import { getCenters } from '../api/evacuation/getCenters';
 import { getEvents } from '../api/events/getEvents';
 import { can, isPersonnel } from '../utils/roles';
 import { useAlert } from '../context/AlertContext';
+import { removeSavedDraft } from './useAutoSaveForm';
 
 interface FormState {
   evacuation_center_id: string;
   category: string;
   title: string;
   description: string;
-  severity: string;
   attachments: File[];
 }
 
@@ -25,7 +25,6 @@ const EMPTY_FORM: FormState = {
   category: 'incident',
   title: '',
   description: '',
-  severity: 'medium',
   attachments: [],
 };
 
@@ -41,7 +40,6 @@ export const useCenterIssueReports = () => {
 
   const [search, setSearch] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<string>('');
-  const [severityFilter, setSeverityFilter] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [selectedEventId, setSelectedEventId] = useState<string>("all");
 
@@ -99,12 +97,11 @@ export const useCenterIssueReports = () => {
     data: reportsResponse = { data: [], summary: {} } as any,
     isLoading: loading,
   } = useQuery<any>({
-    queryKey: ['centerIssueReports', search, categoryFilter, severityFilter, statusFilter],
+    queryKey: ['centerIssueReports', search, categoryFilter, statusFilter],
     queryFn: async () => {
       const res = await getCenterIssueReports({
         q: search || undefined,
         category: categoryFilter ? (categoryFilter as any) : undefined,
-        severity: severityFilter ? (severityFilter as any) : undefined,
         status: statusFilter ? (statusFilter as any) : undefined,
       });
       return res;
@@ -115,7 +112,6 @@ export const useCenterIssueReports = () => {
   const reports: any[] = reportsResponse?.data || [];
   const summary: any = reportsResponse?.summary || {
     open: 0, in_progress: 0, resolved: 0,
-    critical: 0, high: 0, medium: 0, low: 0,
   };
 
   // Single source of truth: derive open drawer item directly from live query data
@@ -157,6 +153,9 @@ export const useCenterIssueReports = () => {
       }
       queryClient.invalidateQueries({ queryKey: ['centerIssueReports'] });
       showMessage(editingReport ? 'Issue report updated successfully.' : 'Issue report submitted successfully.');
+      if (!editingReport) {
+        removeSavedDraft('report_center_issue');
+      }
       setModalOpen(false);
       setEditingReport(null);
       setForm(EMPTY_FORM);
@@ -261,7 +260,6 @@ export const useCenterIssueReports = () => {
       });
 
   const getStatusKey = (r: any) => typeof r.status === 'object' ? r.status?.status_key : r.status;
-  const getSeverityKey = (r: any) => typeof r.severityLevel === 'object' ? r.severityLevel?.severity_key : (typeof r.severity === 'object' ? r.severity?.severity_key : r.severity);
 
   const openCount = (selectedEventId === "all" || selectedEventId === "all_history")
     ? (summary.open !== undefined ? summary.open : displayedReports.filter(r => getStatusKey(r) === 'open').length)
@@ -274,22 +272,6 @@ export const useCenterIssueReports = () => {
   const resolvedCount = (selectedEventId === "all" || selectedEventId === "all_history")
     ? (summary.resolved !== undefined ? summary.resolved : displayedReports.filter(r => getStatusKey(r) === 'resolved').length)
     : displayedReports.filter(r => getStatusKey(r) === 'resolved').length;
-
-  const criticalCount = (selectedEventId === "all" || selectedEventId === "all_history")
-    ? (summary.critical !== undefined ? summary.critical : displayedReports.filter(r => getSeverityKey(r) === 'critical').length)
-    : displayedReports.filter(r => getSeverityKey(r) === 'critical').length;
-
-  const highCount = (selectedEventId === "all" || selectedEventId === "all_history")
-    ? (summary.high !== undefined ? summary.high : displayedReports.filter(r => getSeverityKey(r) === 'high').length)
-    : displayedReports.filter(r => getSeverityKey(r) === 'high').length;
-
-  const mediumCount = (selectedEventId === "all" || selectedEventId === "all_history")
-    ? (summary.medium !== undefined ? summary.medium : displayedReports.filter(r => getSeverityKey(r) === 'medium').length)
-    : displayedReports.filter(r => getSeverityKey(r) === 'medium').length;
-
-  const lowCount = (selectedEventId === "all" || selectedEventId === "all_history")
-    ? (summary.low !== undefined ? summary.low : displayedReports.filter(r => getSeverityKey(r) === 'low').length)
-    : displayedReports.filter(r => getSeverityKey(r) === 'low').length;
 
   const openCreateModal = () => {
     setEditingReport(null);
@@ -312,14 +294,13 @@ export const useCenterIssueReports = () => {
       category: report.category || report.category_key || 'incident',
       title: report.title || '',
       description: report.description || '',
-      severity: report.severity || report.severity_key || 'medium',
       attachments: [],
     });
     setModalOpen(true);
   };
 
   const handleSubmit = async () => {
-    if (!form.category || !form.title || !form.severity) {
+    if (!form.category || !form.title) {
       showMessage('Please complete all required fields.', 'error');
       return;
     }
@@ -336,7 +317,6 @@ export const useCenterIssueReports = () => {
       formData.append('category', form.category);
       formData.append('title', form.title);
       formData.append('description', form.description ? form.description.trim() : '');
-      formData.append('severity', form.severity);
       if (canChooseCenter && form.evacuation_center_id) {
         formData.append('evacuation_center_id', form.evacuation_center_id);
       }
@@ -349,7 +329,6 @@ export const useCenterIssueReports = () => {
         category: form.category,
         title: form.title,
         description: form.description?.trim() ? form.description.trim() : null,
-        severity: form.severity,
       };
       if (canChooseCenter) {
         payloadToSubmit.evacuation_center_id = form.evacuation_center_id;
@@ -442,7 +421,6 @@ export const useCenterIssueReports = () => {
     form, setForm,
     search, setSearch,
     categoryFilter, setCategoryFilter,
-    severityFilter, setSeverityFilter,
     statusFilter, setStatusFilter,
     activeEvents,
     setActiveEvents: () => {},
@@ -450,7 +428,7 @@ export const useCenterIssueReports = () => {
     message,
     canCreate, canUpdateStatus, canChooseCenter,
     displayedReports,
-    openCount, inProgressCount, resolvedCount, criticalCount, highCount, mediumCount, lowCount,
+    openCount, inProgressCount, resolvedCount,
     fetchReports, openCreateModal, openEditModal, handleSubmit,
     handleStatusChange, handleDelete, canModifyReport
   };

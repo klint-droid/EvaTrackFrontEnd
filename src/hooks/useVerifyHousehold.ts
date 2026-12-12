@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { loadSavedDraft, useAutoSaveForm } from "./useAutoSaveForm";
 import { scanQR } from "../api/evacuationRecords/scanQR";
 import { searchHousehold } from "../api/evacuationRecords/searchHousehold";
 import { createHousehold } from "../api/evacuationRecords/createHousehold";
@@ -24,10 +25,7 @@ export const useVerifyHousehold = () => {
   const [query, setQuery] = useState<string>("");
   const [searchType, setSearchType] = useState<'household' | 'member'>('household');
   const [results, setResults] = useState<any>(undefined);
-  const [headName, setHeadName] = useState<string>("");
-  const [householdName, setHouseholdName] = useState<string>("");
-  const [contactNumber, setContactNumber] = useState<string>("");
-  const [walkInMembers, setWalkInMembers] = useState<any[]>([
+  const DEFAULT_WALKIN_MEMBERS = [
     {
       id: "head-1",
       first_name: "",
@@ -42,9 +40,49 @@ export const useVerifyHousehold = () => {
       is_pregnant: false,
       vulnerable_group_ids: [],
     }
-  ]);
+  ];
+
+  const initialWalkInDraft = useMemo(
+    () =>
+      loadSavedDraft("walkin_household_registration", {
+        headName: "",
+        householdName: "",
+        contactNumber: "",
+        walkInMembers: DEFAULT_WALKIN_MEMBERS,
+      }),
+    []
+  );
+
+  const [headName, setHeadName] = useState<string>(initialWalkInDraft.data?.headName || "");
+  const [householdName, setHouseholdName] = useState<string>(initialWalkInDraft.data?.householdName || "");
+  const [contactNumber, setContactNumber] = useState<string>(initialWalkInDraft.data?.contactNumber || "");
+  const [walkInMembers, setWalkInMembers] = useState<any[]>(
+    Array.isArray(initialWalkInDraft.data?.walkInMembers) && initialWalkInDraft.data.walkInMembers.length > 0
+      ? initialWalkInDraft.data.walkInMembers
+      : DEFAULT_WALKIN_MEMBERS
+  );
   const [message, setMessage] = useState<{ text: string; type: string } | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+
+  const walkInDraftData = useMemo(
+    () => ({ headName, householdName, contactNumber, walkInMembers }),
+    [headName, householdName, contactNumber, walkInMembers]
+  );
+
+  const { saveStatus: walkInSaveStatus, clearDraft: clearWalkInDraft } = useAutoSaveForm({
+    storageKey: "walkin_household_registration",
+    data: walkInDraftData,
+    enabled: !loading,
+    initialRestored: initialWalkInDraft.restored,
+    isEmpty: (d: any) =>
+      !String(d?.householdName || "").trim() &&
+      !String(d?.contactNumber || "").trim() &&
+      (!Array.isArray(d?.walkInMembers) ||
+        (d.walkInMembers.length <= 1 &&
+          !String(d.walkInMembers[0]?.first_name || "").trim() &&
+          !String(d.walkInMembers[0]?.last_name || "").trim() &&
+          !String(d.walkInMembers[0]?.birth_date || "").trim())),
+  });
 
   const user = useUserStore((state) => state.user);
   const fetchFreshUser = useUserStore((state) => state.fetchFreshUser);
@@ -550,6 +588,7 @@ export const useVerifyHousehold = () => {
       setSelectedUnitId("");
 
       if (scannedData?.isManualNew) {
+        clearWalkInDraft();
         setHeadName("");
         setHouseholdName("");
         setContactNumber("");
@@ -650,6 +689,7 @@ export const useVerifyHousehold = () => {
     headName, setHeadName,
     householdName, setHouseholdName,
     walkInMembers, setWalkInMembers,
+    walkInSaveStatus,
     addWalkInMember, removeWalkInMember, updateWalkInMember,
     lookups,
     contactNumber, setContactNumber,

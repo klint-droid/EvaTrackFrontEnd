@@ -18,6 +18,7 @@ export default function VerifyHousehold() {
     headName, setHeadName,
     householdName, setHouseholdName,
     walkInMembers,
+    walkInSaveStatus,
     addWalkInMember, removeWalkInMember, updateWalkInMember,
     lookups,
     contactNumber, setContactNumber,
@@ -79,7 +80,7 @@ export default function VerifyHousehold() {
         </div>
       )}
 
-      {/* Main Screen Layout matching other pages */}
+      {/* Main Screen Layout (stays visible behind pop-up walk-in form) */}
       <TableLayout
         title="Household Verification"
         badgeText="SafeTrack Integrated"
@@ -101,9 +102,9 @@ export default function VerifyHousehold() {
         />
       </TableLayout>
 
-      {/* On-Site Walk-In Registration Form Modal */}
+      {/* Pop-up Walk-In Registration Form */}
       <ManualEntry
-        isOpen={manualModalOpen && !assignmentModal}
+        isOpen={manualModalOpen}
         onClose={() => setManualModalOpen(false)}
         message={message}
         headName={headName}
@@ -113,6 +114,7 @@ export default function VerifyHousehold() {
         contactNumber={contactNumber}
         setContactNumber={setContactNumber}
         walkInMembers={walkInMembers}
+        walkInSaveStatus={walkInSaveStatus}
         addWalkInMember={addWalkInMember}
         removeWalkInMember={removeWalkInMember}
         updateWalkInMember={updateWalkInMember}

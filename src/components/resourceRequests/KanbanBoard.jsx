@@ -238,7 +238,7 @@ export default function KanbanBoard({
                         <div className="flex items-center gap-1.5 mb-2 flex-wrap">
                           {req.quantity ? (
                             <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 border border-blue-100 dark:border-blue-800/50">
-                              {req.quantity.toLocaleString()} units
+                              {req.quantity.toLocaleString()} {req.unit || 'units'}
                             </span>
                           ) : null}
                           {req.center?.name && (

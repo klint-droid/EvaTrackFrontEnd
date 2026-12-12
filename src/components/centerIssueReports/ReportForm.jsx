@@ -1,9 +1,14 @@
-import React, { useState, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { 
   X, AlertTriangle, MapPin, Loader2, Send, 
-  Image as ImageIcon, Video as VideoIcon, Film
+  Image as ImageIcon, Video as VideoIcon, Film, ArrowLeft
 } from 'lucide-react';
+import AutoSaveIndicator from '../ui/AutoSaveIndicator';
+import FormPopup from '../ui/FormPopup';
+import { loadSavedDraft, useAutoSaveForm } from '../../hooks/useAutoSaveForm';
+import { validateRequiredText, hasErrors } from '../../utils/formValidation';
+
+export const REPORT_DRAFT_KEY = 'report_center_issue';
 
 const CATEGORY_ITEMS = [
   { value: 'facility_issue', label: 'Facility Issue' },
@@ -89,7 +94,7 @@ function FilePreviewCard({ file, onRemove }) {
   );
 }
 
-export default function ReportModal({
+export default function ReportForm({
   modalOpen, setModalOpen,
   editingReport, form, setForm,
   canChooseCenter, centers,
@@ -97,9 +102,65 @@ export default function ReportModal({
 }) {
   const [dragActive, setDragActive] = useState(false);
   const [fileError, setFileError] = useState('');
+  const [touched, setTouched] = useState({});
   const fileInputRef = useRef(null);
+  const hydratedRef = useRef(false);
+
+  useEffect(() => {
+    if (!modalOpen) {
+      setTouched({});
+      setFileError('');
+    }
+  }, [modalOpen]);
+
+  const validationErrors = useMemo(
+    () => ({
+      title: validateRequiredText(form?.title, 'Issue name', { min: 2, max: 150 }),
+      category: !form?.category ? 'Category is required.' : null,
+      evacuation_center_id:
+        canChooseCenter && centers?.length > 0 && !form?.evacuation_center_id
+          ? 'Select an evacuation center.'
+          : null,
+    }),
+    [form?.title, form?.category, form?.evacuation_center_id, canChooseCenter, centers]
+  );
+
+  const isFormValid = !hasErrors(validationErrors);
 
   const currentFiles = Array.isArray(form?.attachments) ? form.attachments : [];
+
+  useEffect(() => {
+    if (!modalOpen || editingReport) {
+      hydratedRef.current = false;
+      return;
+    }
+    if (hydratedRef.current) return;
+    hydratedRef.current = true;
+    const isEmptyNow = !String(form?.title || '').trim() && !String(form?.description || '').trim();
+    if (isEmptyNow) {
+      const saved = loadSavedDraft(REPORT_DRAFT_KEY, null);
+      if (saved.restored && saved.data) {
+        setForm((prev) => ({ ...prev, ...saved.data, attachments: prev.attachments || [] }));
+      }
+    }
+  }, [modalOpen, editingReport]);
+
+  const draftData = useMemo(
+    () => ({
+      title: form?.title || '',
+      category: form?.category || 'facility_issue',
+      description: form?.description || '',
+      evacuation_center_id: form?.evacuation_center_id || '',
+    }),
+    [form?.title, form?.category, form?.description, form?.evacuation_center_id]
+  );
+
+  const { saveStatus } = useAutoSaveForm({
+    storageKey: REPORT_DRAFT_KEY,
+    data: draftData,
+    enabled: Boolean(modalOpen && !editingReport && !saving),
+    isEmpty: (d) => !String(d.title || '').trim() && !String(d.description || '').trim(),
+  });
 
   if (!modalOpen) return null;
 
@@ -168,30 +229,39 @@ export default function ReportModal({
     }
   };
 
-  return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setModalOpen(false)} />
-
-      <div className="relative bg-white dark:bg-[#0f1623] border border-slate-200 dark:border-[#1e2a3d] rounded-2xl shadow-2xl w-full max-w-lg sm:max-w-xl animate-in fade-in zoom-in-95 duration-150 overflow-hidden flex flex-col max-h-[90vh]">
+  return (
+    <FormPopup isOpen={modalOpen} maxWidth="max-w-xl">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setTouched({ title: true, category: true, evacuation_center_id: true });
+          if (!isFormValid) return;
+          handleSubmit?.(e);
+        }}
+        noValidate
+        className="bg-white dark:bg-[#0f1623] border border-slate-200 dark:border-[#1e2a3d] rounded-[2px] shadow-2xl w-full max-h-[92vh] flex flex-col overflow-hidden text-left"
+      >
 
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-[#1e2a3d]">
+        <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-200/80 dark:border-[#1e2a3d] shrink-0">
           <div>
-            <h2 className="text-base font-black text-slate-900 dark:text-white">
+            <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
               {editingReport ? 'Update Issue Report' : 'Report Center Issue'}
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">Document concerns with photo and video evidence for swift response</p>
           </div>
-          <button 
-            onClick={() => setModalOpen(false)} 
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-colors"
+          <button
+            type="button"
+            onClick={() => setModalOpen(false)}
+            aria-label="Close form"
+            className="p-1.5 rounded-[2px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-colors shrink-0"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-4 overflow-y-auto flex-1">
+        <div className="p-6 space-y-5 overflow-y-auto flex-1">
 
           {/* Issue Name */}
           <div className="space-y-1.5">
@@ -199,11 +269,23 @@ export default function ReportModal({
               Issue Name <span className="text-rose-500">*</span>
             </label>
             <input
+              maxLength={150}
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              onBlur={() => setTouched((t) => ({ ...t, title: true }))}
+              onChange={(e) => {
+                setForm({ ...form, title: e.target.value });
+                setTouched((t) => ({ ...t, title: true }));
+              }}
               placeholder="e.g. Water pipe leakage in Hall B"
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-[#1e2a3d] border border-slate-200 dark:border-[#263047] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500 transition-all"
+              className={`w-full px-3.5 py-2.5 text-sm rounded-[2px] bg-slate-50 dark:bg-[#1e2a3d] border text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 transition-all ${
+                touched.title && validationErrors.title
+                  ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/15'
+                  : 'border-slate-300 dark:border-[#263047] focus:border-blue-500 focus:ring-blue-500/15'
+              }`}
             />
+            {touched.title && validationErrors.title && (
+              <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{validationErrors.title}</p>
+            )}
           </div>
 
           {/* Category & Center Grid */}
@@ -216,7 +298,7 @@ export default function ReportModal({
               <select
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-[#1e2a3d] border border-slate-200 dark:border-[#263047] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 transition-all cursor-pointer"
+                className="w-full px-3.5 py-2.5 text-sm rounded-[2px] bg-slate-50 dark:bg-[#1e2a3d] border border-slate-300 dark:border-[#263047] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all cursor-pointer"
               >
                 {CATEGORY_ITEMS.map(({ value, label }) => (
                   <option key={value} value={value}>
@@ -234,8 +316,16 @@ export default function ReportModal({
                 </label>
                 <select
                   value={form.evacuation_center_id}
-                  onChange={(e) => setForm({ ...form, evacuation_center_id: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-[#1e2a3d] border border-slate-200 dark:border-[#263047] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 transition-all cursor-pointer"
+                  onBlur={() => setTouched((t) => ({ ...t, evacuation_center_id: true }))}
+                  onChange={(e) => {
+                    setForm({ ...form, evacuation_center_id: e.target.value });
+                    setTouched((t) => ({ ...t, evacuation_center_id: true }));
+                  }}
+                  className={`w-full px-3.5 py-2.5 text-sm rounded-[2px] bg-slate-50 dark:bg-[#1e2a3d] border text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 transition-all cursor-pointer ${
+                    touched.evacuation_center_id && validationErrors.evacuation_center_id
+                      ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/15'
+                      : 'border-slate-300 dark:border-[#263047] focus:border-blue-500 focus:ring-blue-500/15'
+                  }`}
                 >
                   <option value="">Select Center</option>
                   {centers.map(c => (
@@ -244,12 +334,15 @@ export default function ReportModal({
                     </option>
                   ))}
                 </select>
+                {touched.evacuation_center_id && validationErrors.evacuation_center_id && (
+                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">{validationErrors.evacuation_center_id}</p>
+                )}
               </div>
             ) : null}
           </div>
 
           {form.category === 'other' && (
-            <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2 animate-in fade-in duration-150">
+            <div className="p-3 rounded-[2px] bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2 animate-in fade-in duration-150">
               <AlertTriangle size={15} className="text-amber-500 flex-shrink-0" />
               <span>Selected category is <strong>Other</strong>. Please specify specific details in the description or issue name.</span>
             </div>
@@ -265,7 +358,7 @@ export default function ReportModal({
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               placeholder="Provide specific details or immediate assistance required..."
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-[#1e2a3d] border border-slate-200 dark:border-[#263047] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500 resize-none transition-all"
+              className="w-full px-3.5 py-2.5 text-sm rounded-[2px] bg-slate-50 dark:bg-[#1e2a3d] border border-slate-300 dark:border-[#263047] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 resize-none transition-all"
             />
           </div>
 
@@ -300,18 +393,18 @@ export default function ReportModal({
                 onDragOver={handleDrag}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-all ${
+                className={`border border-dashed rounded-[2px] p-4 text-center cursor-pointer transition-all ${
                   dragActive 
                     ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 ring-2 ring-blue-500/20' 
-                    : 'border-slate-200 dark:border-[#263047] hover:border-blue-400 dark:hover:border-blue-500 hover:bg-slate-50 dark:hover:bg-[#1e2a3d]/60'
+                    : 'border-slate-300 dark:border-[#263047] hover:border-blue-400 dark:hover:border-blue-500 hover:bg-slate-50 dark:hover:bg-[#1e2a3d]/60'
                 }`}
               >
                 <div className="flex flex-col items-center justify-center gap-1.5 text-slate-500 dark:text-slate-400">
                   <div className="flex items-center gap-2">
-                    <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
+                    <div className="p-2 rounded-[2px] bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
                       <ImageIcon size={18} />
                     </div>
-                    <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
+                    <div className="p-2 rounded-[2px] bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
                       <VideoIcon size={18} />
                     </div>
                   </div>
@@ -327,7 +420,7 @@ export default function ReportModal({
 
             {/* Error Message */}
             {fileError && (
-              <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 text-[11px] font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+              <div className="p-2.5 rounded-[2px] bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 text-[11px] font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
                 <AlertTriangle size={13} className="shrink-0" />
                 <span>{fileError}</span>
               </div>
@@ -350,26 +443,28 @@ export default function ReportModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-slate-100 dark:border-[#1e2a3d] bg-slate-50/50 dark:bg-[#141b29]/50">
-          <button
-            type="button"
-            onClick={() => setModalOpen(false)}
-            className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-[#1e2a3d] hover:bg-slate-200 dark:hover:bg-[#263047] rounded-xl transition-all"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={saving}
-            className="flex items-center gap-2 px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          >
-            {saving ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
-            {editingReport ? 'Save Changes' : 'Submit Issue'}
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-6 py-4 border-t border-slate-200/80 dark:border-[#1e2a3d] bg-slate-50/50 dark:bg-[#141b29]/50 shrink-0">
+          <div>{!editingReport && <AutoSaveIndicator status={saveStatus} />}</div>
+          <div className="flex items-center gap-2.5 ml-auto">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-[#1e2a3d] border border-slate-300 dark:border-[#263047] hover:bg-slate-100 dark:hover:bg-[#263047] rounded-[2px] transition-all"
+            >
+              <ArrowLeft size={13} />
+              <span>Back</span>
+            </button>
+            <button
+              type="submit"
+              disabled={saving || !isFormValid}
+              className="flex items-center gap-2 px-5 py-2 text-xs font-bold rounded-[2px] bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {saving ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+              {editingReport ? 'Save Changes' : 'Submit Issue'}
+            </button>
+          </div>
         </div>
-      </div>
-    </div>,
-    document.body
+      </form>
+    </FormPopup>
   );
 }

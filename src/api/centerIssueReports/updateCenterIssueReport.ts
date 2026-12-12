@@ -5,7 +5,6 @@ export interface UpdateCenterIssueReportPayload {
     category?: 'incident' | 'facility_issue' | 'health_issue' | 'safety_issue' | 'other';
     title?: string;
     description?: string | null;
-    severity?: 'low' | 'medium' | 'high' | 'critical';
 }
 
 export interface UpdateCenterIssueReportResponse {

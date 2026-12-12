@@ -9,6 +9,7 @@ import { getCenters } from '../api/evacuation/getCenters';
 import { getEvents } from '../api/events/getEvents';
 import { can, isPersonnel } from '../utils/roles';
 import { useAlert } from '../context/AlertContext';
+import { removeSavedDraft } from './useAutoSaveForm';
 
 interface FormState {
   request_type: string;
@@ -127,6 +128,7 @@ export const useResourceRequests = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['resourceRequests'] });
       showMessage('Resource request submitted successfully.');
+      removeSavedDraft('new_resource_request');
       setModalOpen(false);
       setForm(EMPTY_FORM);
     },

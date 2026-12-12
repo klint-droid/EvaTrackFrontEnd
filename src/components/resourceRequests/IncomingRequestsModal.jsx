@@ -52,7 +52,6 @@ export default function IncomingRequestsModal({
       {/* Backdrop */}
       <div 
         className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm fixed" 
-        onClick={onClose} 
       />
 
       {/* Modal Container */}

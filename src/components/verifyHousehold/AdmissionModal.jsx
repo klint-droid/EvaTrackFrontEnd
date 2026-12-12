@@ -90,8 +90,7 @@ export default function AdmissionModal({
     return createPortal(
         <div className="fixed inset-0 w-screen h-screen flex justify-center items-center z-[9999] p-4">
             <div
-                className="absolute inset-0 bg-slate-900/60 animate-in fade-in duration-200"
-                onClick={closeAdmissionModal}
+                className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
             />
 
             <div className="relative bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200 border border-slate-200 dark:border-slate-700 flex flex-col text-left">

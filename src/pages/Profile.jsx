@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { 
     User, Lock, Shield, Phone, Mail, Building, Save, Key, Loader2, Sparkles, MapPin, 
@@ -10,6 +10,12 @@ import { getUser } from "../api/auth/getUser";
 import { updateProfile } from "../api/auth/updateProfile";
 import { updatePassword } from "../api/auth/updatePassword";
 import { useUserStore } from "../store/useUserStore";
+import {
+    validateRequiredText,
+    validateOptionalEmail,
+    validateOptionalPhone,
+    hasErrors,
+} from "../utils/formValidation";
 
 // Module-level cache to persist profile data across route navigation
 let profileCache = null;
@@ -25,8 +31,14 @@ export default function Profile() {
     const [activeTab, setActiveTab] = useState(initialTab);
     
     const [loading, setLoading] = useState(!profileCache);
-    const [submitting, setSubmitting] = useState(false);
+    // Dedicated independent submission & feedback states for Profile vs Password actions
+    const [savingProfile, setSavingProfile] = useState(false);
+    const [updatingPassword, setUpdatingPassword] = useState(false);
     const [message, setMessage] = useState(null);
+    const [profileFeedback, setProfileFeedback] = useState(null);
+    const [passwordFeedback, setPasswordFeedback] = useState(null);
+    const [profileTouched, setProfileTouched] = useState({});
+    const [passwordTouched, setPasswordTouched] = useState({});
 
     // Profile details state
     const [profileData, setProfileData] = useState(profileCache || {
@@ -60,6 +72,61 @@ export default function Profile() {
         setMessage({ text, type });
         setTimeout(() => setMessage(null), 4000);
     };
+
+    const showProfileFeedback = (text, type = "success") => {
+        setProfileFeedback({ text, type });
+        if (type === "success") {
+            setTimeout(() => setProfileFeedback(null), 4000);
+        }
+    };
+
+    const showPasswordFeedback = (text, type = "success") => {
+        setPasswordFeedback({ text, type });
+        if (type === "success") {
+            setTimeout(() => setPasswordFeedback(null), 4000);
+        }
+    };
+
+    // Real-time Profile validation (independent of password form)
+    const profileErrors = useMemo(() => {
+        const errs = {
+            first_name: validateRequiredText(profileData.first_name, "First name", { max: 255 }),
+            last_name: validateRequiredText(profileData.last_name, "Last name", { max: 255 }),
+            contact_number: validateOptionalPhone(profileData.contact_number),
+            email: validateOptionalEmail(profileData.email),
+            contact_channel: null,
+        };
+        if (!String(profileData.contact_number || "").trim() && !String(profileData.email || "").trim()) {
+            errs.contact_channel = "Provide at least a contact number or an email address.";
+        }
+        return errs;
+    }, [profileData.first_name, profileData.last_name, profileData.contact_number, profileData.email]);
+
+    const isProfileValid = !hasErrors(profileErrors);
+
+    // Real-time Password validation (independent of profile form)
+    const passwordErrors = useMemo(() => {
+        const errs = {
+            current_password: !passwordData.current_password ? "Current password is required." : null,
+            new_password: null,
+            new_password_confirmation: null,
+        };
+        if (!passwordData.new_password) {
+            errs.new_password = "New password is required.";
+        } else if (passwordData.new_password.length < 8) {
+            errs.new_password = "New password must be at least 8 characters long.";
+        } else if (passwordData.current_password && passwordData.new_password === passwordData.current_password) {
+            errs.new_password = "New password must be different from your current password.";
+        }
+        if (!passwordData.new_password_confirmation) {
+            errs.new_password_confirmation = "Please confirm your new password.";
+        } else if (passwordData.new_password !== passwordData.new_password_confirmation) {
+            errs.new_password_confirmation = "New passwords do not match.";
+        }
+        return errs;
+    }, [passwordData.current_password, passwordData.new_password, passwordData.new_password_confirmation]);
+
+    const isPasswordValid = !hasErrors(passwordErrors);
 
     const fetchUserProfile = async (forceLoading = false) => {
         if (!profileCache || forceLoading) {
@@ -167,25 +234,25 @@ export default function Profile() {
 
     const handleProfileSubmit = async (e) => {
         e.preventDefault();
-        if (submitting) return;
+        e.stopPropagation();
+        if (savingProfile) return;
 
-        if (!profileData.first_name.trim() || !profileData.last_name.trim()) {
-            showMessage("First name and last name are required.", "error");
+        setProfileTouched({ first_name: true, last_name: true, contact_number: true, email: true });
+        setProfileFeedback(null);
+
+        if (!isProfileValid) {
+            const firstErr = Object.values(profileErrors).find(Boolean);
+            showProfileFeedback(firstErr || "Please fix the highlighted profile fields.", "error");
             return;
         }
 
-        if (!profileData.contact_number.trim() && !profileData.email.trim()) {
-            showMessage("Please provide a contact number or email address.", "error");
-            return;
-        }
-
-        setSubmitting(true);
+        setSavingProfile(true);
         try {
             const formData = new FormData();
-            formData.append("first_name", profileData.first_name);
-            formData.append("last_name", profileData.last_name);
-            formData.append("contact_number", profileData.contact_number);
-            formData.append("email", profileData.email || "");
+            formData.append("first_name", profileData.first_name.trim());
+            formData.append("last_name", profileData.last_name.trim());
+            formData.append("contact_number", profileData.contact_number.trim());
+            formData.append("email", (profileData.email || "").trim());
             if (selectedPhoto) {
                 formData.append("profile_photo", selectedPhoto);
             }
@@ -221,35 +288,32 @@ export default function Profile() {
             }
             setSelectedPhoto(null);
 
-            showMessage("Profile details updated successfully.");
+            showProfileFeedback("Profile details updated successfully.", "success");
         } catch (err) {
-            const errMsg = err.response?.data?.message || "Failed to update profile details.";
-            showMessage(errMsg, "error");
+            const validationErrors = err.response?.data?.errors;
+            const firstServerErr = validationErrors ? Object.values(validationErrors).flat()[0] : null;
+            const errMsg = firstServerErr || err.response?.data?.message || "Failed to update profile details.";
+            showProfileFeedback(errMsg, "error");
         } finally {
-            setSubmitting(false);
+            setSavingProfile(false);
         }
     };
 
     const handlePasswordSubmit = async (e) => {
         e.preventDefault();
-        if (submitting) return;
+        e.stopPropagation();
+        if (updatingPassword) return;
 
-        if (!passwordData.current_password) {
-            showMessage("Current password is required.", "error");
+        setPasswordTouched({ current_password: true, new_password: true, new_password_confirmation: true });
+        setPasswordFeedback(null);
+
+        if (!isPasswordValid) {
+            const firstErr = Object.values(passwordErrors).find(Boolean);
+            showPasswordFeedback(firstErr || "Please fix the highlighted password fields.", "error");
             return;
         }
 
-        if (passwordData.new_password.length < 8) {
-            showMessage("New password must be at least 8 characters long.", "error");
-            return;
-        }
-
-        if (passwordData.new_password !== passwordData.new_password_confirmation) {
-            showMessage("New passwords do not match.", "error");
-            return;
-        }
-
-        setSubmitting(true);
+        setUpdatingPassword(true);
         try {
             await updatePassword({
                 current_password: passwordData.current_password,
@@ -262,13 +326,16 @@ export default function Profile() {
                 new_password: "",
                 new_password_confirmation: ""
             });
+            setPasswordTouched({});
 
-            showMessage("Password updated successfully.");
+            showPasswordFeedback("Password updated successfully.", "success");
         } catch (err) {
-            const errMsg = err.response?.data?.message || "Failed to update password.";
-            showMessage(errMsg, "error");
+            const validationErrors = err.response?.data?.errors;
+            const firstServerErr = validationErrors ? Object.values(validationErrors).flat()[0] : null;
+            const errMsg = firstServerErr || err.response?.data?.message || "Failed to update password.";
+            showPasswordFeedback(errMsg, "error");
         } finally {
-            setSubmitting(false);
+            setUpdatingPassword(false);
         }
     };
 
@@ -578,8 +645,8 @@ export default function Profile() {
             {activeTab === "security" && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in duration-200">
                     
-                    {/* Profile Details Card */}
-                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm dark:shadow-none space-y-5">
+                    {/* Profile Details Card (Independent Form) */}
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2px] p-6 shadow-xs dark:shadow-none space-y-5">
                         <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                                 <User size={18} className="text-blue-500" />
@@ -588,18 +655,41 @@ export default function Profile() {
                             <p className="text-xs text-slate-500 dark:text-slate-400">Update your account profile details</p>
                         </div>
 
-                        <form onSubmit={handleProfileSubmit} className="space-y-4">
-                            <div className="grid grid-cols-2 gap-3">
+                        {profileFeedback && (
+                            <div className={`flex items-center gap-2.5 p-3 rounded-[2px] border text-xs font-semibold ${
+                                profileFeedback.type === "error"
+                                    ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300"
+                                    : "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300"
+                            }`}>
+                                {profileFeedback.type === "error" ? <AlertCircle size={15} className="shrink-0" /> : <CheckCircle2 size={15} className="shrink-0" />}
+                                <span>{profileFeedback.text}</span>
+                            </div>
+                        )}
+
+                        <form id="profile-details-form" onSubmit={handleProfileSubmit} noValidate className="space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <Input
-                                    label="First Name"
+                                    label={<>First Name <span className="text-rose-500">*</span></>}
+                                    autoComplete="given-name"
                                     value={profileData.first_name}
-                                    onChange={e => setProfileData(prev => ({ ...prev, first_name: e.target.value }))}
+                                    onBlur={() => setProfileTouched(t => ({ ...t, first_name: true }))}
+                                    onChange={e => {
+                                        setProfileData(prev => ({ ...prev, first_name: e.target.value }));
+                                        setProfileTouched(t => ({ ...t, first_name: true }));
+                                    }}
+                                    error={profileTouched.first_name ? profileErrors.first_name : null}
                                     placeholder="Enter first name"
                                 />
                                 <Input
-                                    label="Last Name"
+                                    label={<>Last Name <span className="text-rose-500">*</span></>}
+                                    autoComplete="family-name"
                                     value={profileData.last_name}
-                                    onChange={e => setProfileData(prev => ({ ...prev, last_name: e.target.value }))}
+                                    onBlur={() => setProfileTouched(t => ({ ...t, last_name: true }))}
+                                    onChange={e => {
+                                        setProfileData(prev => ({ ...prev, last_name: e.target.value }));
+                                        setProfileTouched(t => ({ ...t, last_name: true }));
+                                    }}
+                                    error={profileTouched.last_name ? profileErrors.last_name : null}
                                     placeholder="Enter last name"
                                 />
                             </div>
@@ -607,8 +697,14 @@ export default function Profile() {
                             <Input
                                 label="Contact Number (for SMS OTP)"
                                 icon={Phone}
+                                autoComplete="tel"
                                 value={profileData.contact_number}
-                                onChange={e => setProfileData(prev => ({ ...prev, contact_number: e.target.value }))}
+                                onBlur={() => setProfileTouched(t => ({ ...t, contact_number: true }))}
+                                onChange={e => {
+                                    setProfileData(prev => ({ ...prev, contact_number: e.target.value }));
+                                    setProfileTouched(t => ({ ...t, contact_number: true }));
+                                }}
+                                error={profileTouched.contact_number ? (profileErrors.contact_number || profileErrors.contact_channel) : null}
                                 placeholder="e.g. 09123456789"
                             />
 
@@ -616,26 +712,32 @@ export default function Profile() {
                                 label="Email Address (for Email OTP)"
                                 type="email"
                                 icon={Mail}
+                                autoComplete="email"
                                 value={profileData.email}
-                                onChange={e => setProfileData(prev => ({ ...prev, email: e.target.value }))}
+                                onBlur={() => setProfileTouched(t => ({ ...t, email: true }))}
+                                onChange={e => {
+                                    setProfileData(prev => ({ ...prev, email: e.target.value }));
+                                    setProfileTouched(t => ({ ...t, email: true }));
+                                }}
+                                error={profileTouched.email ? (profileErrors.email || profileErrors.contact_channel) : null}
                                 placeholder="e.g. user@evatrack.gov.ph"
                             />
 
                             <div className="pt-2 flex justify-end">
                                 <button
                                     type="submit"
-                                    disabled={submitting}
-                                    className="flex items-center gap-2 px-5 py-2 bg-blue-600 text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-blue-700 transition-all disabled:opacity-50"
+                                    disabled={!isProfileValid || savingProfile}
+                                    className="flex items-center gap-2 px-5 py-2 bg-blue-600 text-white text-xs font-semibold rounded-[2px] shadow-sm hover:bg-blue-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    {submitting ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
-                                    Save Profile
+                                    {savingProfile ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
+                                    <span>{savingProfile ? "Saving..." : "Save Profile"}</span>
                                 </button>
                             </div>
                         </form>
                     </div>
 
-                    {/* Password Update Card */}
-                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm dark:shadow-none space-y-5">
+                    {/* Password Update Card (Independent Form) */}
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2px] p-6 shadow-xs dark:shadow-none space-y-5">
                         <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
                             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                                 <Lock size={18} className="text-purple-500" />
@@ -644,42 +746,71 @@ export default function Profile() {
                             <p className="text-xs text-slate-500 dark:text-slate-400">Ensure your account uses a strong password</p>
                         </div>
 
-                        <form onSubmit={handlePasswordSubmit} className="space-y-4">
+                        {passwordFeedback && (
+                            <div className={`flex items-center gap-2.5 p-3 rounded-[2px] border text-xs font-semibold ${
+                                passwordFeedback.type === "error"
+                                    ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300"
+                                    : "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300"
+                            }`}>
+                                {passwordFeedback.type === "error" ? <AlertCircle size={15} className="shrink-0" /> : <CheckCircle2 size={15} className="shrink-0" />}
+                                <span>{passwordFeedback.text}</span>
+                            </div>
+                        )}
+
+                        <form id="password-update-form" onSubmit={handlePasswordSubmit} noValidate className="space-y-4">
                             <Input
-                                label="Current Password"
+                                label={<>Current Password <span className="text-rose-500">*</span></>}
                                 type="password"
                                 icon={Lock}
+                                autoComplete="current-password"
                                 value={passwordData.current_password}
-                                onChange={e => setPasswordData(prev => ({ ...prev, current_password: e.target.value }))}
+                                onBlur={() => setPasswordTouched(t => ({ ...t, current_password: true }))}
+                                onChange={e => {
+                                    setPasswordData(prev => ({ ...prev, current_password: e.target.value }));
+                                    setPasswordTouched(t => ({ ...t, current_password: true }));
+                                }}
+                                error={passwordTouched.current_password ? passwordErrors.current_password : null}
                                 placeholder="••••••••"
                             />
 
                             <Input
-                                label="New Password"
+                                label={<>New Password <span className="text-rose-500">*</span></>}
                                 type="password"
                                 icon={Key}
+                                autoComplete="new-password"
                                 value={passwordData.new_password}
-                                onChange={e => setPasswordData(prev => ({ ...prev, new_password: e.target.value }))}
+                                onBlur={() => setPasswordTouched(t => ({ ...t, new_password: true }))}
+                                onChange={e => {
+                                    setPasswordData(prev => ({ ...prev, new_password: e.target.value }));
+                                    setPasswordTouched(t => ({ ...t, new_password: true }));
+                                }}
+                                error={passwordTouched.new_password ? passwordErrors.new_password : null}
                                 placeholder="At least 8 characters"
                             />
 
                             <Input
-                                label="Confirm New Password"
+                                label={<>Confirm New Password <span className="text-rose-500">*</span></>}
                                 type="password"
                                 icon={Key}
+                                autoComplete="new-password"
                                 value={passwordData.new_password_confirmation}
-                                onChange={e => setPasswordData(prev => ({ ...prev, new_password_confirmation: e.target.value }))}
+                                onBlur={() => setPasswordTouched(t => ({ ...t, new_password_confirmation: true }))}
+                                onChange={e => {
+                                    setPasswordData(prev => ({ ...prev, new_password_confirmation: e.target.value }));
+                                    setPasswordTouched(t => ({ ...t, new_password_confirmation: true }));
+                                }}
+                                error={passwordTouched.new_password_confirmation ? passwordErrors.new_password_confirmation : null}
                                 placeholder="Repeat new password"
                             />
 
                             <div className="pt-2 flex justify-end">
                                 <button
                                     type="submit"
-                                    disabled={submitting}
-                                    className="flex items-center gap-2 px-5 py-2 bg-slate-800 dark:bg-slate-700 text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-slate-700 transition-all disabled:opacity-50"
+                                    disabled={!isPasswordValid || updatingPassword}
+                                    className="flex items-center gap-2 px-5 py-2 bg-slate-800 dark:bg-slate-700 text-white text-xs font-semibold rounded-[2px] shadow-sm hover:bg-slate-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    {submitting ? <Loader2 className="animate-spin" size={14} /> : <Lock size={14} />}
-                                    Update Password
+                                    {updatingPassword ? <Loader2 className="animate-spin" size={14} /> : <Lock size={14} />}
+                                    <span>{updatingPassword ? "Updating..." : "Update Password"}</span>
                                 </button>
                             </div>
                         </form>

@@ -1,49 +1,101 @@
-import React, { useState, useEffect } from "react";
-import { 
-    UserPlus, Plus, Trash2, Users, MapPin, Phone, 
-    ShieldCheck, Loader2, HeartPulse, Baby
+import React, { useState, useEffect, useMemo } from "react";
+import {
+    X, UserPlus, Plus, Trash2, Users, MapPin, Phone,
+    ShieldCheck, Loader2, HeartPulse, Baby, ArrowLeft
 } from "lucide-react";
-import { Modal } from "../../ui/Modal";
 import { Input } from "../../ui/Input";
 import { Select } from "../../ui/Select";
+import AutoSaveIndicator from "../ui/AutoSaveIndicator";
+import FormPopup from "../ui/FormPopup";
+import { loadSavedDraft, useAutoSaveForm } from "../../hooks/useAutoSaveForm";
+import {
+    validateRequiredText,
+    validateOptionalPhone,
+    validateBirthDate,
+} from "../../utils/formValidation";
 import { createHousehold } from "../../api/evacuationRecords/createHousehold";
 import { getLookups } from "../../api/lookups/getLookups";
 
-export default function RegisterHouseholdModal({
+const HOUSEHOLD_DRAFT_KEY = "register_household";
+
+const INITIAL_MEMBERS = [
+    {
+        id: "head-1",
+        first_name: "",
+        middle_name: "",
+        last_name: "",
+        birth_date: "",
+        gender_id: "1",
+        relationship_id: "1",
+        civil_status_id: "2",
+        is_household_head: true,
+        is_pwd: false,
+        is_pregnant: false,
+    },
+];
+
+const INITIAL_HOUSEHOLD_DRAFT = {
+    householdName: "",
+    contactNumber: "",
+    emergencyContact: "",
+    street: "",
+    purok: "",
+    barangay: "Mambaling",
+    city: "Cebu City",
+    members: INITIAL_MEMBERS,
+};
+
+export default function RegisterHouseholdForm({
     isOpen,
     onClose,
     onSuccess,
 }) {
+    const initial = useMemo(() => loadSavedDraft(HOUSEHOLD_DRAFT_KEY, INITIAL_HOUSEHOLD_DRAFT), []);
+
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
+    const [touched, setTouched] = useState({});
+    const todayStr = new Date().toISOString().split("T")[0];
 
     // Form fields
-    const [householdName, setHouseholdName] = useState("");
-    const [contactNumber, setContactNumber] = useState("");
-    const [emergencyContact, setEmergencyContact] = useState("");
+    const [householdName, setHouseholdName] = useState(initial.data?.householdName || "");
+    const [contactNumber, setContactNumber] = useState(initial.data?.contactNumber || "");
+    const [emergencyContact, setEmergencyContact] = useState(initial.data?.emergencyContact || "");
 
     // Address fields
-    const [street, setStreet] = useState("");
-    const [purok, setPurok] = useState("");
-    const [barangay, setBarangay] = useState("Mambaling");
-    const [city, setCity] = useState("Cebu City");
+    const [street, setStreet] = useState(initial.data?.street || "");
+    const [purok, setPurok] = useState(initial.data?.purok || "");
+    const [barangay, setBarangay] = useState(initial.data?.barangay || "Mambaling");
+    const [city, setCity] = useState(initial.data?.city || "Cebu City");
 
     // Members list
-    const [members, setMembers] = useState([
-        {
-            id: "head-1",
-            first_name: "",
-            middle_name: "",
-            last_name: "",
-            birth_date: "",
-            gender_id: "1",
-            relationship_id: "1", // Head
-            civil_status_id: "2", // Married
-            is_household_head: true,
-            is_pwd: false,
-            is_pregnant: false,
-        }
-    ]);
+    const [members, setMembers] = useState(
+        Array.isArray(initial.data?.members) && initial.data.members.length > 0
+            ? initial.data.members
+            : INITIAL_MEMBERS
+    );
+
+    const draftData = useMemo(
+        () => ({ householdName, contactNumber, emergencyContact, street, purok, barangay, city, members }),
+        [householdName, contactNumber, emergencyContact, street, purok, barangay, city, members]
+    );
+
+    const { saveStatus, clearDraft } = useAutoSaveForm({
+        storageKey: HOUSEHOLD_DRAFT_KEY,
+        data: draftData,
+        enabled: isOpen && !loading,
+        initialRestored: initial.restored,
+        isEmpty: (d) =>
+            !String(d.householdName || "").trim() &&
+            !String(d.contactNumber || "").trim() &&
+            !String(d.emergencyContact || "").trim() &&
+            !String(d.street || "").trim() &&
+            !String(d.purok || "").trim() &&
+            (!Array.isArray(d.members) ||
+                (d.members.length <= 1 &&
+                    !String(d.members[0]?.first_name || "").trim() &&
+                    !String(d.members[0]?.last_name || "").trim())),
+    });
 
     // Lookups
     const [lookups, setLookups] = useState({
@@ -138,15 +190,47 @@ export default function RegisterHouseholdModal({
         setError(null);
     };
 
+    const validation = useMemo(() => {
+        const householdNameErr = validateRequiredText(householdName, "Family / household name", { max: 255 });
+        const contactErr = validateOptionalPhone(contactNumber);
+        const emergencyErr = validateOptionalPhone(emergencyContact);
+        const memberErrors = {};
+        let hasAnyError = Boolean(householdNameErr || contactErr || emergencyErr);
+
+        members.forEach((m) => {
+            const hasData = Boolean(String(m.first_name || "").trim() || String(m.last_name || "").trim() || String(m.birth_date || "").trim());
+            if (hasData) {
+                const errs = {
+                    first_name: validateRequiredText(m.first_name, "First name", { max: 100 }),
+                    last_name: validateRequiredText(m.last_name, "Last name", { max: 100 }),
+                    birth_date: validateBirthDate(m.birth_date, { required: true }),
+                };
+                memberErrors[m.id] = errs;
+                if (errs.first_name || errs.last_name || errs.birth_date) {
+                    hasAnyError = true;
+                }
+            }
+        });
+
+        return { householdNameErr, contactErr, emergencyErr, memberErrors, isValid: !hasAnyError };
+    }, [householdName, contactNumber, emergencyContact, members]);
+
     const handleSubmit = async (e) => {
         e?.preventDefault();
         setError(null);
+        setTouched({ householdName: true, contactNumber: true, emergencyContact: true });
 
-        const trimmedName = householdName.trim();
-        if (!trimmedName) {
-            setError("Household / Family name is required.");
+        if (!validation.isValid) {
+            setError(
+                validation.householdNameErr ||
+                validation.contactErr ||
+                validation.emergencyErr ||
+                "Please fix the highlighted member fields."
+            );
             return;
         }
+
+        const trimmedName = householdName.trim();
 
         // Validate members if any are partially filled
         const validMembers = [];
@@ -195,6 +279,7 @@ export default function RegisterHouseholdModal({
 
             const res = await createHousehold(payload);
             const createdData = res?.data || res;
+            clearDraft();
             resetForm();
             onSuccess?.(createdData);
             onClose();
@@ -207,29 +292,44 @@ export default function RegisterHouseholdModal({
         }
     };
 
+    if (!isOpen) return null;
+
     return (
-        <Modal
-            isOpen={isOpen}
-            onClose={() => {
-                if (!loading) {
-                    resetForm();
-                    onClose();
-                }
-            }}
-            title={
-                <div className="flex items-center gap-2">
-                    <UserPlus size={18} className="text-blue-600" />
-                    <span>Register New Household</span>
-                </div>
-            }
-            className="sm:max-w-2xl"
-        >
-            <form onSubmit={handleSubmit} className="space-y-5 text-left max-h-[75vh] overflow-y-auto pr-1">
-                {error && (
-                    <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-semibold">
-                        {error}
+        <FormPopup isOpen={isOpen} maxWidth="max-w-3xl">
+            <form
+                onSubmit={handleSubmit}
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2px] shadow-2xl w-full max-h-[92vh] flex flex-col overflow-hidden text-left"
+            >
+                {/* Header */}
+                <div className="px-6 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
+                    <div className="flex items-center gap-2">
+                        <UserPlus size={18} className="text-blue-600" />
+                        <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
+                            Register New Household
+                        </h2>
                     </div>
-                )}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            if (!loading) {
+                                onClose();
+                            }
+                        }}
+                        disabled={loading}
+                        aria-label="Close form"
+                        className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-[2px] hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+                    >
+                        <X size={18} />
+                    </button>
+                </div>
+
+                {/* Body */}
+                <div className="p-6 space-y-6 overflow-y-auto flex-1">
+                    {error && (
+                        <div className="p-3 rounded-[2px] bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+                            {error}
+                        </div>
+                    )}
 
                 {/* 1. Household Basic Information */}
                 <div className="space-y-3">
@@ -245,9 +345,14 @@ export default function RegisterHouseholdModal({
                             </label>
                             <Input
                                 placeholder="e.g. Santos Family"
+                                maxLength={255}
                                 value={householdName}
-                                onChange={(e) => setHouseholdName(e.target.value)}
-                                required
+                                onBlur={() => setTouched((t) => ({ ...t, householdName: true }))}
+                                onChange={(e) => {
+                                    setHouseholdName(e.target.value);
+                                    setTouched((t) => ({ ...t, householdName: true }));
+                                }}
+                                error={touched.householdName ? validation.householdNameErr : null}
                             />
                         </div>
 
@@ -257,9 +362,15 @@ export default function RegisterHouseholdModal({
                                 <span>Primary Contact Number</span>
                             </label>
                             <Input
+                                type="tel"
                                 placeholder="e.g. 09171234567"
                                 value={contactNumber}
-                                onChange={(e) => setContactNumber(e.target.value)}
+                                onBlur={() => setTouched((t) => ({ ...t, contactNumber: true }))}
+                                onChange={(e) => {
+                                    setContactNumber(e.target.value);
+                                    setTouched((t) => ({ ...t, contactNumber: true }));
+                                }}
+                                error={touched.contactNumber ? validation.contactErr : null}
                             />
                         </div>
 
@@ -269,9 +380,15 @@ export default function RegisterHouseholdModal({
                                 <span>Emergency Contact Number</span>
                             </label>
                             <Input
+                                type="tel"
                                 placeholder="e.g. 09189876543"
                                 value={emergencyContact}
-                                onChange={(e) => setEmergencyContact(e.target.value)}
+                                onBlur={() => setTouched((t) => ({ ...t, emergencyContact: true }))}
+                                onChange={(e) => {
+                                    setEmergencyContact(e.target.value);
+                                    setTouched((t) => ({ ...t, emergencyContact: true }));
+                                }}
+                                error={touched.emergencyContact ? validation.emergencyErr : null}
                             />
                         </div>
                     </div>
@@ -342,7 +459,7 @@ export default function RegisterHouseholdModal({
                         {members.map((m, idx) => (
                             <div 
                                 key={m.id}
-                                className="p-3.5 bg-slate-50/70 dark:bg-slate-800/40 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-3"
+                                className="p-3.5 bg-slate-50/70 dark:bg-slate-800/40 rounded-[2px] border border-slate-200/80 dark:border-slate-800 space-y-3"
                             >
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-1.5">
@@ -397,8 +514,10 @@ export default function RegisterHouseholdModal({
                                         <label className="text-[10px] font-bold text-slate-500 uppercase">Birth Date</label>
                                         <Input
                                             type="date"
+                                            max={todayStr}
                                             value={m.birth_date}
                                             onChange={(e) => handleUpdateMember(m.id, "birth_date", e.target.value)}
+                                            error={validation.memberErrors[m.id]?.birth_date || null}
                                         />
                                     </div>
                                     <div className="space-y-1">
@@ -453,40 +572,45 @@ export default function RegisterHouseholdModal({
                     </div>
                 </div>
 
+                </div>
+
                 {/* Footer Buttons */}
-                <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            if (!loading) {
-                                resetForm();
-                                onClose();
-                            }
-                        }}
-                        disabled={loading}
-                        className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="px-5 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold rounded-lg shadow-sm transition-all flex items-center gap-2 disabled:opacity-50"
-                    >
-                        {loading ? (
-                            <>
-                                <Loader2 size={14} className="animate-spin" />
-                                <span>Registering...</span>
-                            </>
-                        ) : (
-                            <>
-                                <UserPlus size={14} />
-                                <span>Register Household</span>
-                            </>
-                        )}
-                    </button>
+                <div className="px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 shrink-0">
+                    <AutoSaveIndicator status={saveStatus} />
+                    <div className="flex items-center gap-3 ml-auto">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (!loading) {
+                                    onClose();
+                                }
+                            }}
+                            disabled={loading}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-[2px] transition-colors"
+                        >
+                            <ArrowLeft size={13} />
+                            <span>Back</span>
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={loading || !validation.isValid}
+                            className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-[2px] shadow-xs transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            {loading ? (
+                                <>
+                                    <Loader2 size={14} className="animate-spin" />
+                                    <span>Registering...</span>
+                                </>
+                            ) : (
+                                <>
+                                    <UserPlus size={14} />
+                                    <span>Register Household</span>
+                                </>
+                            )}
+                        </button>
+                    </div>
                 </div>
             </form>
-        </Modal>
+        </FormPopup>
     );
 }

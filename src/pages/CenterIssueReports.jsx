@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import IssuesKanbanBoard from '../components/centerIssueReports/IssuesKanbanBoard';
 import IssuesListView from '../components/centerIssueReports/IssuesListView';
-import ReportModal from '../components/centerIssueReports/ReportModal';
+import ReportForm from '../components/centerIssueReports/ReportForm';
 import ViewDetailsModal from '../components/centerIssueReports/ViewDetailsModal';
 import { useCenterIssueReports } from '../hooks/useCenterIssueReports';
 import { useUserStore } from '../store/useUserStore';
@@ -30,7 +30,6 @@ export default function CenterIssueReports() {
     form, setForm,
     search, setSearch,
     categoryFilter, setCategoryFilter,
-    severityFilter, setSeverityFilter,
     statusFilter, setStatusFilter,
     activeEvents,
     selectedEventId, setSelectedEventId,
@@ -127,10 +126,6 @@ export default function CenterIssueReports() {
     }
 
     // Quick Filters
-    if (quickFilter === 'critical') {
-      const sev = (typeof rep.severity === 'object' ? rep.severity?.severity_key : rep.severity);
-      return sev === 'critical';
-    }
     if (quickFilter === 'facility') return rep.category === 'facility_issue';
     if (quickFilter === 'health') return rep.category === 'health_issue';
     if (quickFilter === 'safety') return rep.category === 'safety_issue';
@@ -141,16 +136,6 @@ export default function CenterIssueReports() {
   });
 
   const totalEntries = filteredReports.length;
-
-  const getSeverityClass = (severity) => {
-    switch (severity) {
-      case 'critical': return 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800';
-      case 'high':     return 'bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-800';
-      case 'medium':   return 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800';
-      case 'low':      return 'bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800';
-      default:         return 'bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800';
-    }
-  };
 
   const getStatusClass = (status) => {
     switch (status) {
@@ -437,7 +422,6 @@ export default function CenterIssueReports() {
             openCreateModal={openCreateModal}
             handleStatusChange={handleStatusChange}
             handleDelete={handleDelete}
-            getSeverityClass={getSeverityClass}
             viewingReport={activeViewingReport}
             setViewingReport={setViewingReport}
           />
@@ -450,7 +434,6 @@ export default function CenterIssueReports() {
             canUpdateStatus={canUpdateStatus}
             handleStatusChange={handleStatusChange}
             handleDelete={handleDelete}
-            getSeverityClass={getSeverityClass}
             getStatusClass={getStatusClass}
             viewingReport={activeViewingReport}
             setViewingReport={setViewingReport}
@@ -466,12 +449,15 @@ export default function CenterIssueReports() {
         canUpdateStatus={canUpdateStatus}
         handleStatusChange={handleStatusChange}
         handleDelete={handleDelete}
-        openEditModal={openEditModal}
+        openEditModal={(report) => {
+          setViewingReport(null);
+          openEditModal(report);
+        }}
         presentation={viewMode === 'kanban' ? 'modal' : 'drawer'}
       />
 
-      {/* ─── Create / Edit Issue Modal ─── */}
-      <ReportModal
+      {/* ─── Create / Edit Issue Pop-up Form ─── */}
+      <ReportForm
         modalOpen={modalOpen}
         setModalOpen={setModalOpen}
         editingReport={editingReport}

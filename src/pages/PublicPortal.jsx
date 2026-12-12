@@ -1,5 +1,10 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline } from "react-leaflet";
+import {
+  CEBU_MAX_BOUNDS,
+  CEBU_MIN_ZOOM,
+  CEBU_MAX_BOUNDS_VISCOSITY,
+} from "../utils/mapBounds";
 import L from "leaflet";
 import { useAlert } from "../context/AlertContext";
 import { usePublicCentersQuery } from "../hooks/usePublicEvacuationFeed";
@@ -529,6 +534,9 @@ const PublicPortal = () => {
           <MapContainer 
             center={defaultCenter} 
             zoom={13} 
+            minZoom={CEBU_MIN_ZOOM}
+            maxBounds={CEBU_MAX_BOUNDS}
+            maxBoundsViscosity={CEBU_MAX_BOUNDS_VISCOSITY}
             scrollWheelZoom={true}
             style={{ height: "100%", width: "100%", zIndex: 0 }}
           >

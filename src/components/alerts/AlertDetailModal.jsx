@@ -6,6 +6,8 @@ import {
     ExternalLink, Hash, Calendar, Sparkles, Ban
 } from 'lucide-react';
 import { getAlertDetail } from '../../api/alerts/getAlertDetail';
+import { parseAlertMessage } from '../../utils/alertMessageParser';
+import AlertCenterStatusSection from './AlertCenterStatusSection';
 
 const formatRecurrenceLabel = (alert) => {
     if (!alert?.is_recurring) return '';
@@ -125,9 +127,7 @@ export default function AlertDetailModal({
         total: alert.logs.length,
     } : null;
 
-    const cleanMessage = alert?.message
-        ? alert.message.split('\n\nEvent:')[0].split('\n\nCenter:')[0].split('\n\nCenters:')[0].split('\n\nLink:')[0].split('\n\nhttp')[0].trim()
-        : '';
+    const { mainMessage: cleanMessage, centerStatuses } = parseAlertMessage(alert?.message || '');
 
     const publicOrigin = typeof window !== 'undefined' && window.location?.origin
         ? window.location.origin
@@ -337,35 +337,46 @@ export default function AlertDetailModal({
                                 <div className="border-t border-slate-100 dark:border-[#1e2a3d]" />
 
                                 {/* Broadcast Directive Message Card */}
-                                <div className="space-y-2">
-                                    <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                                        Broadcast Directive Message
-                                    </span>
-                                    <div className="bg-slate-50 dark:bg-[#141b29] border border-slate-200 dark:border-[#1e2a3d] rounded-xl p-4 space-y-3">
-                                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">
-                                            {cleanMessage}
-                                        </p>
-                                        <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 flex flex-col gap-1 text-xs">
-                                            <span className="font-extrabold text-slate-700 dark:text-slate-200">
-                                                As of {formatDate(alert.created_at)} Announcement
-                                            </span>
-                                            <span className="font-semibold text-slate-500 dark:text-slate-400">
-                                                Event: <span className="text-slate-800 dark:text-slate-100 font-bold">{alert.event?.name || 'General Emergency'}</span>
-                                            </span>
-                                            <span className="font-semibold text-slate-500 dark:text-slate-400">
-                                                Centers: <span className="text-slate-800 dark:text-slate-100 font-bold">{alert.center?.name || 'All Evacuation Centers'}</span>
-                                            </span>
-                                            <a
-                                                href={portalLink}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="font-bold text-blue-600 dark:text-blue-400 underline hover:text-blue-700 truncate mt-1 inline-flex items-center gap-1"
-                                            >
-                                                <span className="truncate">{portalLink}</span>
-                                                <ExternalLink size={11} className="flex-shrink-0" />
-                                            </a>
+                                <div className="space-y-4">
+                                    <div className="space-y-2">
+                                        <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                            Broadcast Directive Message
+                                        </span>
+                                        <div className="bg-slate-50 dark:bg-[#141b29] border border-slate-200 dark:border-[#1e2a3d] rounded-[2px] p-4 space-y-3">
+                                            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">
+                                                {cleanMessage || 'Evacuation Directive'}
+                                            </p>
+                                            <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 flex flex-col gap-1 text-xs">
+                                                <span className="font-extrabold text-slate-700 dark:text-slate-200">
+                                                    As of {formatDate(alert.created_at)} Announcement
+                                                </span>
+                                                <span className="font-semibold text-slate-500 dark:text-slate-400">
+                                                    Event: <span className="text-slate-800 dark:text-slate-100 font-bold">{alert.event?.name || 'General Emergency'}</span>
+                                                </span>
+                                                <span className="font-semibold text-slate-500 dark:text-slate-400">
+                                                    Centers: <span className="text-slate-800 dark:text-slate-100 font-bold">{alert.center?.name || 'All Evacuation Centers'}</span>
+                                                </span>
+                                                <a
+                                                    href={portalLink}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="font-bold text-blue-600 dark:text-blue-400 underline hover:text-blue-700 truncate mt-1 inline-flex items-center gap-1"
+                                                >
+                                                    <span className="truncate">{portalLink}</span>
+                                                    <ExternalLink size={11} className="flex-shrink-0" />
+                                                </a>
+                                            </div>
                                         </div>
                                     </div>
+
+                                    {/* Separated Structured Evacuation Center Status Section */}
+                                    {centerStatuses.length > 0 && (
+                                        <AlertCenterStatusSection
+                                            centers={centerStatuses}
+                                            title="Included Evacuation Center Status"
+                                            compact
+                                        />
+                                    )}
                                 </div>
 
                                 {/* Divider */}

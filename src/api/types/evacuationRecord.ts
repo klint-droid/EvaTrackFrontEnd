@@ -36,7 +36,6 @@ export interface UnitAllocation {
   evacuation_id: number | string;
   unit_id: number;
   assigned_by: string | null;
-  selected_by_resident: boolean | null;
   created_at: string | null;
   
   // Relations:

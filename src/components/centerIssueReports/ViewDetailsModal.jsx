@@ -200,7 +200,6 @@ export default function ViewDetailsModal({
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-3 sm:p-6 animate-in fade-in duration-150"
-        onClick={onClose}
         role="dialog"
         aria-modal="true"
         aria-labelledby="issue-modal-title"

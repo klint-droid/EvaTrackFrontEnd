@@ -29,6 +29,5 @@ export interface DisasterEvent {
 
     primary_type?: DisasterType;
     severity?: SeverityLevel | null;
-    types?: DisasterType[];
     evacuation_centers?: Center[];
 }
