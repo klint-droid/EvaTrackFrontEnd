@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { X, Check, Phone, Mail, Shield, Users, MapPin, Lock, Hash, ArrowLeft } from "lucide-react";
 import AutoSaveIndicator from "../ui/AutoSaveIndicator";
+import DiscardChangesModal from "../ui/DiscardChangesModal";
 import FormPopup from "../ui/FormPopup";
 import { loadSavedDraft, useAutoSaveForm } from "../../hooks/useAutoSaveForm";
+import { useFormExitGuard, serializeFormState } from "../../hooks/useFormExitGuard";
 import {
   validateRequiredText,
   validateOptionalEmail,
@@ -102,7 +104,7 @@ export default function UserForm({
     ]
   );
 
-  const { saveStatus } = useAutoSaveForm({
+  const { saveStatus, clearDraft } = useAutoSaveForm({
     storageKey: USER_FORM_DRAFT_KEY,
     data: safeDraftData,
     enabled: Boolean(isOpen && !isEditMode),
@@ -112,6 +114,59 @@ export default function UserForm({
       !String(d.email || "").trim() &&
       !String(d.contact_number || "").trim() &&
       !String(d.assigned_center_id || "").trim(),
+  });
+
+  const editBaselineRef = useRef(null);
+  useEffect(() => {
+    if (isOpen && isEditMode) {
+      editBaselineRef.current = serializeFormState(safeDraftData);
+    } else if (!isOpen) {
+      editBaselineRef.current = null;
+    }
+    // Snapshot once when opening an edit session
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, isEditMode]);
+
+  const isDirty = useMemo(() => {
+    if (!isOpen) return false;
+    if (isEditMode) {
+      if (!editBaselineRef.current) return false;
+      return serializeFormState(safeDraftData) !== editBaselineRef.current;
+    }
+    return Boolean(
+      String(formData?.first_name || "").trim() ||
+      String(formData?.last_name || "").trim() ||
+      String(formData?.email || "").trim() ||
+      String(formData?.contact_number || "").trim() ||
+      String(formData?.password || "").trim() ||
+      String(formData?.assigned_center_id || "").trim()
+    );
+  }, [isOpen, isEditMode, safeDraftData, formData?.first_name, formData?.last_name, formData?.email, formData?.contact_number, formData?.password, formData?.assigned_center_id]);
+
+  const {
+    showConfirm: showDiscardConfirm,
+    requestExit,
+    continueEditing,
+    confirmDiscard,
+  } = useFormExitGuard({
+    isOpen: Boolean(isOpen),
+    isDirty,
+    onDiscard: () => {
+      if (!isEditMode) {
+        clearDraft();
+      }
+      setFormData({
+        first_name: "",
+        last_name: "",
+        email: "",
+        password: "",
+        role: "evac_personnel",
+        contact_number: "",
+        assigned_center_id: "",
+      });
+      setTouched({});
+    },
+    onExit: onClose,
   });
 
   if (!isOpen) return null;
@@ -149,7 +204,7 @@ export default function UserForm({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestExit}
             aria-label="Close form"
             className="p-1.5 rounded-[2px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-colors shrink-0"
           >
@@ -375,7 +430,7 @@ export default function UserForm({
           <div className="flex items-center gap-2.5 ml-auto">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestExit}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-[#1e2a3d] border border-slate-300 dark:border-[#263047] hover:bg-slate-100 dark:hover:bg-[#263047] rounded-[2px] transition-all"
             >
               <ArrowLeft size={13} />
@@ -393,6 +448,11 @@ export default function UserForm({
         </div>
 
       </form>
+      <DiscardChangesModal
+        isOpen={showDiscardConfirm}
+        onContinueEditing={continueEditing}
+        onDiscardChanges={confirmDiscard}
+      />
     </FormPopup>
   );
 }

@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { X, Package, Users, MapPin, Send, Loader2, Sparkles, ArrowLeft } from 'lucide-react';
 import AutoSaveIndicator from '../ui/AutoSaveIndicator';
+import DiscardChangesModal from '../ui/DiscardChangesModal';
 import FormPopup from '../ui/FormPopup';
 import { loadSavedDraft, useAutoSaveForm } from '../../hooks/useAutoSaveForm';
+import { useFormExitGuard } from '../../hooks/useFormExitGuard';
 import { validateRequiredText, validatePositiveInteger, hasErrors } from '../../utils/formValidation';
 
 export const REQUEST_DRAFT_KEY = 'new_resource_request';
@@ -93,7 +95,7 @@ export default function RequestForm({
     [form?.request_type, form?.resource_type_id, form?.resource_type, form?.quantity, form?.description, form?.evacuation_center_id]
   );
 
-  const { saveStatus } = useAutoSaveForm({
+  const { saveStatus, clearDraft } = useAutoSaveForm({
     storageKey: REQUEST_DRAFT_KEY,
     data: draftData,
     enabled: Boolean(modalOpen && !saving),
@@ -102,6 +104,44 @@ export default function RequestForm({
       !d.resource_type_id &&
       !String(d.quantity || '').trim() &&
       !String(d.description || '').trim(),
+  });
+
+  const isDirty = useMemo(() => {
+    if (!modalOpen) return false;
+    return Boolean(
+      selectedPreset ||
+      String(customType || '').trim() ||
+      String(form?.resource_type || '').trim() ||
+      form?.resource_type_id ||
+      String(form?.quantity || '').trim() ||
+      String(form?.description || '').trim()
+    );
+  }, [modalOpen, selectedPreset, customType, form?.resource_type, form?.resource_type_id, form?.quantity, form?.description]);
+
+  const {
+    showConfirm: showDiscardConfirm,
+    requestExit,
+    continueEditing,
+    confirmDiscard,
+  } = useFormExitGuard({
+    isOpen: Boolean(modalOpen),
+    isDirty,
+    disabled: Boolean(saving),
+    onDiscard: () => {
+      clearDraft();
+      setSelectedPreset('');
+      setCustomType('');
+      setTouched({});
+      setForm((prev) => ({
+        ...prev,
+        request_type: 'resource',
+        resource_type_id: null,
+        resource_type: '',
+        quantity: '',
+        description: '',
+      }));
+    },
+    onExit: () => setModalOpen(false),
   });
 
   const otherTypeRecord = resourceTypes.find((t) => t.type_key === 'other');
@@ -192,7 +232,7 @@ export default function RequestForm({
           </div>
           <button
             type="button"
-            onClick={() => setModalOpen(false)}
+            onClick={requestExit}
             aria-label="Close form"
             className="p-1.5 rounded-[2px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-colors shrink-0"
           >
@@ -355,7 +395,7 @@ export default function RequestForm({
           <div className="flex items-center gap-2.5 ml-auto">
             <button
               type="button"
-              onClick={() => setModalOpen(false)}
+              onClick={requestExit}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-[#1e2a3d] border border-slate-300 dark:border-[#263047] hover:bg-slate-100 dark:hover:bg-[#263047] rounded-[2px] transition-all"
             >
               <ArrowLeft size={13} />
@@ -372,6 +412,11 @@ export default function RequestForm({
           </div>
         </div>
       </form>
+      <DiscardChangesModal
+        isOpen={showDiscardConfirm}
+        onContinueEditing={continueEditing}
+        onDiscardChanges={confirmDiscard}
+      />
     </FormPopup>
   );
 }

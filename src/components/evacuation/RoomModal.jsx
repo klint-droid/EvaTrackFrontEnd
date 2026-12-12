@@ -4,7 +4,9 @@ import { X, DoorOpen, Loader2, ArrowLeft } from "lucide-react";
 import { createRoom } from "../../api/rooms/createRoom";
 import { useAlert } from "../../context/AlertContext";
 import AutoSaveIndicator from "../ui/AutoSaveIndicator";
+import DiscardChangesModal from "../ui/DiscardChangesModal";
 import { loadSavedDraft, useAutoSaveForm } from "../../hooks/useAutoSaveForm";
+import { useFormExitGuard } from "../../hooks/useFormExitGuard";
 
 export default function RoomModal({ centerId, onClose, onSuccess }) {
   const draftKey = `add_room_${centerId || "default"}`;
@@ -21,6 +23,24 @@ export default function RoomModal({ centerId, onClose, onSuccess }) {
     enabled: !loading,
     initialRestored: initial.restored,
     isEmpty: (d) => !String(d.roomNumber || "").trim() && !String(d.capacity || "").trim(),
+  });
+
+  const isDirty = Boolean(String(roomNumber || "").trim() || String(capacity || "").trim());
+  const {
+    showConfirm: showDiscardConfirm,
+    requestExit,
+    continueEditing,
+    confirmDiscard,
+  } = useFormExitGuard({
+    isOpen: true,
+    isDirty,
+    disabled: loading,
+    onDiscard: () => {
+      clearDraft();
+      setRoomNumber("");
+      setCapacity("");
+    },
+    onExit: onClose,
   });
 
   const handleSubmit = async () => {
@@ -77,7 +97,7 @@ export default function RoomModal({ centerId, onClose, onSuccess }) {
             <DoorOpen size={16} className="text-blue-600" /> Add New Room
           </h2>
           <button 
-            onClick={onClose} 
+            onClick={requestExit} 
             disabled={loading}
             className="p-1 text-slate-400 hover:text-slate-600 dark:text-slate-300 hover:bg-slate-200 rounded-full transition-all"
           >
@@ -122,7 +142,7 @@ export default function RoomModal({ centerId, onClose, onSuccess }) {
           <div className="flex items-center gap-2.5 ml-auto">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestExit}
               disabled={loading}
               className="inline-flex items-center gap-1 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-[2px] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
             >
@@ -141,6 +161,11 @@ export default function RoomModal({ centerId, onClose, onSuccess }) {
           </div>
         </div>
       </div>
+      <DiscardChangesModal
+        isOpen={showDiscardConfirm}
+        onContinueEditing={continueEditing}
+        onDiscardChanges={confirmDiscard}
+      />
     </div>,
     document.body
   );

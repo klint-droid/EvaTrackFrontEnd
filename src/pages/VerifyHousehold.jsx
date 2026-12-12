@@ -19,6 +19,7 @@ export default function VerifyHousehold() {
     householdName, setHouseholdName,
     walkInMembers,
     walkInSaveStatus,
+    discardWalkInDraft,
     addWalkInMember, removeWalkInMember, updateWalkInMember,
     lookups,
     contactNumber, setContactNumber,
@@ -115,6 +116,7 @@ export default function VerifyHousehold() {
         setContactNumber={setContactNumber}
         walkInMembers={walkInMembers}
         walkInSaveStatus={walkInSaveStatus}
+        onDiscard={discardWalkInDraft}
         addWalkInMember={addWalkInMember}
         removeWalkInMember={removeWalkInMember}
         updateWalkInMember={updateWalkInMember}

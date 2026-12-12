@@ -4,8 +4,10 @@ import { getAccommodationTypes } from '../../api/units/getAccommodationTypes';
 import { createUnit } from '../../api/units/createUnit';
 import { updateUnit } from '../../api/units/updateUnit';
 import AutoSaveIndicator from '../ui/AutoSaveIndicator';
+import DiscardChangesModal from '../ui/DiscardChangesModal';
 import FormPopup from '../ui/FormPopup';
 import { loadSavedDraft, useAutoSaveForm } from '../../hooks/useAutoSaveForm';
+import { useFormExitGuard, serializeFormState } from '../../hooks/useFormExitGuard';
 import { validateRequiredText, validatePositiveInteger, hasErrors } from '../../utils/formValidation';
 
 export default function UnitForm({ centerId, unit, onClose, onSaved, units, centerCapacity }) {
@@ -30,6 +32,59 @@ export default function UnitForm({ centerId, unit, onClose, onSaved, units, cent
         enabled: !unit && !loading,
         initialRestored: initialDraft.restored,
         isEmpty: (d) => !String(d.name || '').trim() && !d.type_id && !String(d.max_capacity || '').trim(),
+    });
+
+    const editBaseline = useMemo(
+        () =>
+            unit
+                ? serializeFormState({
+                      name: unit.name ?? '',
+                      type_id: String(unit.type_id ?? ''),
+                      max_capacity: String(unit.max_capacity ?? ''),
+                  })
+                : null,
+        [unit]
+    );
+
+    const isDirty = useMemo(() => {
+        if (unit) {
+            return (
+                serializeFormState({
+                    name: form.name ?? '',
+                    type_id: String(form.type_id ?? ''),
+                    max_capacity: String(form.max_capacity ?? ''),
+                }) !== editBaseline
+            );
+        }
+        return Boolean(
+            String(form.name || '').trim() ||
+            form.type_id ||
+            String(form.max_capacity || '').trim()
+        );
+    }, [unit, form, editBaseline]);
+
+    const {
+        showConfirm: showDiscardConfirm,
+        requestExit,
+        continueEditing,
+        confirmDiscard,
+    } = useFormExitGuard({
+        isOpen: true,
+        isDirty,
+        disabled: loading,
+        onDiscard: () => {
+            if (!unit) {
+                clearDraft();
+            }
+            setForm({
+                name: unit?.name ?? '',
+                type_id: unit?.type_id ?? '',
+                max_capacity: unit?.max_capacity ?? '',
+            });
+            setTouched({});
+            setError(null);
+        },
+        onExit: onClose,
     });
 
     useEffect(() => {
@@ -134,7 +189,7 @@ export default function UnitForm({ centerId, unit, onClose, onSaved, units, cent
                     </div>
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={requestExit}
                         aria-label="Close form"
                         className="p-1.5 rounded-[2px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-colors shrink-0"
                     >
@@ -244,7 +299,7 @@ export default function UnitForm({ centerId, unit, onClose, onSaved, units, cent
                     <div className="flex items-center gap-2.5 ml-auto">
                         <button
                             type="button"
-                            onClick={onClose}
+                            onClick={requestExit}
                             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-[#1e2a3d] border border-slate-300 dark:border-[#263047] hover:bg-slate-100 dark:hover:bg-[#263047] rounded-[2px] transition-all"
                         >
                             <ArrowLeft size={13} />
@@ -261,6 +316,11 @@ export default function UnitForm({ centerId, unit, onClose, onSaved, units, cent
                     </div>
                 </div>
             </form>
+            <DiscardChangesModal
+                isOpen={showDiscardConfirm}
+                onContinueEditing={continueEditing}
+                onDiscardChanges={confirmDiscard}
+            />
         </FormPopup>
     );
 }

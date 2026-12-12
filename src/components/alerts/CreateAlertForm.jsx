@@ -8,7 +8,9 @@ import AlertChannelSelector from './AlertChannelSelector';
 import AlertSchedulePanel from './AlertSchedulePanel';
 import AlertCenterStatusSection from './AlertCenterStatusSection';
 import AutoSaveIndicator from '../ui/AutoSaveIndicator';
+import DiscardChangesModal from '../ui/DiscardChangesModal';
 import { loadSavedDraft, useAutoSaveForm } from '../../hooks/useAutoSaveForm';
+import { useFormExitGuard } from '../../hooks/useFormExitGuard';
 import {
     computeCenterStatusMeta,
     composeAlertPayloadMessage,
@@ -86,6 +88,47 @@ export default function CreateAlertForm({ onClose, onSent }) {
             !d.includeCenterStatus &&
             !d.isScheduled &&
             !d.form?.is_recurring,
+    });
+
+    const isDirty = useMemo(() => {
+        const hasMessage = Boolean(String(form.message || '').trim());
+        const targetsChanged =
+            JSON.stringify(selectedTargets) !== JSON.stringify(INITIAL_DRAFT.selectedTargets);
+        const channelsChanged =
+            channels.sms !== INITIAL_DRAFT.channels.sms ||
+            channels.push !== INITIAL_DRAFT.channels.push ||
+            channels.inApp !== INITIAL_DRAFT.channels.inApp;
+        return Boolean(
+            hasMessage ||
+            includeCenterStatus ||
+            isScheduled ||
+            form.is_recurring ||
+            targetsChanged ||
+            channelsChanged
+        );
+    }, [form.message, form.is_recurring, includeCenterStatus, isScheduled, selectedTargets, channels]);
+
+    const {
+        showConfirm: showDiscardConfirm,
+        requestExit,
+        continueEditing,
+        confirmDiscard,
+    } = useFormExitGuard({
+        isOpen: true,
+        isDirty,
+        disabled: loading,
+        onDiscard: () => {
+            clearDraft();
+            setForm({ ...INITIAL_DRAFT.form });
+            setChannels({ ...INITIAL_DRAFT.channels });
+            setSelectedTargets(INITIAL_DRAFT.selectedTargets);
+            setIsScheduled(false);
+            setIncludeCenterStatus(false);
+            setSelectedCenterIds(null);
+            setTouched({});
+            setError(null);
+        },
+        onExit: onClose,
     });
 
     useEffect(() => {
@@ -293,7 +336,7 @@ export default function CreateAlertForm({ onClose, onSent }) {
                     </div>
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={requestExit}
                         disabled={loading}
                         aria-label="Close form"
                         className="p-2 text-slate-400 hover:text-slate-600 dark:text-slate-300 rounded-[2px] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 disabled:opacity-50"
@@ -448,7 +491,7 @@ export default function CreateAlertForm({ onClose, onSent }) {
                     <div className="flex items-center gap-3 ml-auto">
                         <button
                             type="button"
-                            onClick={onClose}
+                            onClick={requestExit}
                             disabled={loading}
                             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-[2px] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
                         >
@@ -466,6 +509,11 @@ export default function CreateAlertForm({ onClose, onSent }) {
                     </div>
                 </div>
             </form>
+            <DiscardChangesModal
+                isOpen={showDiscardConfirm}
+                onContinueEditing={continueEditing}
+                onDiscardChanges={confirmDiscard}
+            />
         </FormPopup>
     );
 }

@@ -5,7 +5,7 @@ import {
     Home,
     X,
 } from "lucide-react";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     validateRequiredText,
@@ -24,6 +24,8 @@ import { useAlert } from "../context/AlertContext";
 import { Table, TableHeader, TableRow, TableHead, TableCell, RowMenu } from "../ui/Table";
 import { Input } from "../ui/Input";
 import FormPopup from "../components/ui/FormPopup";
+import DiscardChangesModal from "../components/ui/DiscardChangesModal";
+import { useFormExitGuard, serializeFormState } from "../hooks/useFormExitGuard";
 import { TableLayout } from "../components/ui/TableLayout";
 import { StatCard } from "../components/ui/StatCard";
 import { Pagination } from "../components/ui/Pagination";
@@ -64,6 +66,55 @@ export default function HouseholdManagement() {
     }, [editingHousehold]);
 
     const isEditHouseholdValid = editingHousehold ? !hasErrors(editErrors) : false;
+
+    const editHouseholdBaselineRef = useRef(null);
+    const editingHouseholdId = editingHousehold?.household_id || null;
+    useEffect(() => {
+        if (editingHousehold && editingHouseholdId) {
+            editHouseholdBaselineRef.current = serializeFormState({
+                household_name: editingHousehold.household_name || '',
+                contact_number: editingHousehold.contact_number || '',
+                member_count: String(editingHousehold.member_count ?? ''),
+                street: editingHousehold.address?.street || '',
+                purok: editingHousehold.address?.purok || '',
+                barangay: editingHousehold.address?.barangay || '',
+                city: editingHousehold.address?.city || '',
+                province: editingHousehold.address?.province || '',
+            });
+        } else {
+            editHouseholdBaselineRef.current = null;
+        }
+        // Snapshot baseline when a household is opened for editing
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editingHouseholdId]);
+
+    const isEditHouseholdDirty = useMemo(() => {
+        if (!editingHousehold || !editHouseholdBaselineRef.current) return false;
+        return (
+            serializeFormState({
+                household_name: editingHousehold.household_name || '',
+                contact_number: editingHousehold.contact_number || '',
+                member_count: String(editingHousehold.member_count ?? ''),
+                street: editingHousehold.address?.street || '',
+                purok: editingHousehold.address?.purok || '',
+                barangay: editingHousehold.address?.barangay || '',
+                city: editingHousehold.address?.city || '',
+                province: editingHousehold.address?.province || '',
+            }) !== editHouseholdBaselineRef.current
+        );
+    }, [editingHousehold]);
+
+    const {
+        showConfirm: showEditDiscardConfirm,
+        requestExit: requestEditExit,
+        continueEditing: continueEditHousehold,
+        confirmDiscard: confirmDiscardEditHousehold,
+    } = useFormExitGuard({
+        isOpen: Boolean(editingHousehold),
+        isDirty: isEditHouseholdDirty,
+        onDiscard: () => setEditingHousehold(null),
+        onExit: () => setEditingHousehold(null),
+    });
     const [activeTab, setActiveTab] = useState("all");
 
     // Persisted tracking of newly registered household IDs in this session
@@ -555,7 +606,7 @@ export default function HouseholdManagement() {
                             </div>
                             <button
                                 type="button"
-                                onClick={() => setEditingHousehold(null)}
+                                onClick={requestEditExit}
                                 aria-label="Close form"
                                 className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-[2px] hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
                             >
@@ -637,7 +688,7 @@ export default function HouseholdManagement() {
                         <div className="px-6 py-4 flex justify-end gap-3 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 shrink-0">
                             <button
                                 type="button"
-                                onClick={() => setEditingHousehold(null)}
+                                onClick={requestEditExit}
                                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-[2px] transition-colors"
                             >
                                 <ArrowLeft size={13} />
@@ -653,6 +704,11 @@ export default function HouseholdManagement() {
                         </div>
                     </form>
                 )}
+                <DiscardChangesModal
+                    isOpen={showEditDiscardConfirm}
+                    onContinueEditing={continueEditHousehold}
+                    onDiscardChanges={confirmDiscardEditHousehold}
+                />
             </FormPopup>
         </div>
     );

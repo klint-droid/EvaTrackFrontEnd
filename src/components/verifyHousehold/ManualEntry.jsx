@@ -4,7 +4,9 @@ import {
     Trash2, Calendar, ShieldCheck, ArrowLeft
 } from "lucide-react";
 import AutoSaveIndicator from "../ui/AutoSaveIndicator";
+import DiscardChangesModal from "../ui/DiscardChangesModal";
 import FormPopup from "../ui/FormPopup";
+import { useFormExitGuard } from "../../hooks/useFormExitGuard";
 import {
     getAgeInfo as computeAgeInfo,
     isMaleGender as checkIsMaleGender,
@@ -27,6 +29,7 @@ export default function ManualEntry({
     setContactNumber,
     walkInMembers = [],
     walkInSaveStatus = "idle",
+    onDiscard,
     addWalkInMember,
     removeWalkInMember,
     updateWalkInMember,
@@ -64,6 +67,42 @@ export default function ManualEntry({
 
         return { contactError, memberErrors, isValid: !hasAnyError };
     }, [contactNumber, walkInMembers]);
+
+    const isDirty = useMemo(() => {
+        if (!isOpen) return false;
+        const hasMemberInput =
+            Array.isArray(walkInMembers) &&
+            (walkInMembers.length > 1 ||
+                Boolean(String(walkInMembers[0]?.first_name || "").trim()) ||
+                Boolean(String(walkInMembers[0]?.middle_name || "").trim()) ||
+                Boolean(String(walkInMembers[0]?.last_name || "").trim()) ||
+                Boolean(String(walkInMembers[0]?.birth_date || "").trim()) ||
+                Boolean(walkInMembers[0]?.gender_id) ||
+                Boolean(walkInMembers[0]?.is_pwd) ||
+                Boolean(walkInMembers[0]?.is_pregnant));
+        return Boolean(
+            String(headName || "").trim() ||
+            String(householdName || "").trim() ||
+            String(contactNumber || "").trim() ||
+            hasMemberInput
+        );
+    }, [isOpen, headName, householdName, contactNumber, walkInMembers]);
+
+    const {
+        showConfirm: showDiscardConfirm,
+        requestExit,
+        continueEditing,
+        confirmDiscard,
+    } = useFormExitGuard({
+        isOpen: Boolean(isOpen),
+        isDirty,
+        disabled: Boolean(loading),
+        onDiscard: () => {
+            onDiscard?.();
+            setTouched({});
+        },
+        onExit: onClose,
+    });
 
     if (!isOpen) return null;
 
@@ -107,7 +146,7 @@ export default function ManualEntry({
 
                     <button
                         type="button"
-                        onClick={() => !loading && onClose?.()}
+                        onClick={requestExit}
                         disabled={loading}
                         aria-label="Close form"
                         className="p-1.5 rounded-[2px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
@@ -525,7 +564,7 @@ export default function ManualEntry({
                     <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
                         <button
                             type="button"
-                            onClick={() => !loading && onClose?.()}
+                            onClick={requestExit}
                             disabled={loading}
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[2px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
                         >
@@ -549,6 +588,11 @@ export default function ManualEntry({
                     </div>
                 </div>
             </form>
+            <DiscardChangesModal
+                isOpen={showDiscardConfirm}
+                onContinueEditing={continueEditing}
+                onDiscardChanges={confirmDiscard}
+            />
         </FormPopup>
     );
 }

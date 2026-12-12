@@ -84,6 +84,15 @@ export const useVerifyHousehold = () => {
           !String(d.walkInMembers[0]?.birth_date || "").trim())),
   });
 
+  const discardWalkInDraft = () => {
+    clearWalkInDraft();
+    setHeadName("");
+    setHouseholdName("");
+    setContactNumber("");
+    setWalkInMembers(DEFAULT_WALKIN_MEMBERS.map((m) => ({ ...m })));
+    setMessage(null);
+  };
+
   const user = useUserStore((state) => state.user);
   const fetchFreshUser = useUserStore((state) => state.fetchFreshUser);
   const setUser = useUserStore((state) => state.setUser);
@@ -690,6 +699,7 @@ export const useVerifyHousehold = () => {
     householdName, setHouseholdName,
     walkInMembers, setWalkInMembers,
     walkInSaveStatus,
+    discardWalkInDraft,
     addWalkInMember, removeWalkInMember, updateWalkInMember,
     lookups,
     contactNumber, setContactNumber,

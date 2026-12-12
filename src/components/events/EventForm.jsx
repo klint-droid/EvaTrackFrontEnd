@@ -8,8 +8,10 @@ import API from '../../api';
 import { createEvent } from '../../api/events/createEvent';
 import { getDisasterTypes } from '../../api/events/getDisasterTypes';
 import AutoSaveIndicator from '../ui/AutoSaveIndicator';
+import DiscardChangesModal from '../ui/DiscardChangesModal';
 import FormPopup from '../ui/FormPopup';
 import { loadSavedDraft, useAutoSaveForm } from '../../hooks/useAutoSaveForm';
+import { useFormExitGuard } from '../../hooks/useFormExitGuard';
 import { validateRequiredText, hasErrors } from '../../utils/formValidation';
 
 const EVENT_DRAFT_KEY = 'declare_disaster_event';
@@ -57,6 +59,31 @@ export default function EventForm({ onClose, onCreated }) {
             !String(d.form?.name || '').trim() &&
             !d.form?.type_id &&
             (!Array.isArray(d.selectedScopes) || d.selectedScopes.length === 0),
+    });
+
+    const isDirty = Boolean(
+        String(form.name || '').trim() ||
+        form.type_id ||
+        (Array.isArray(selectedScopes) && selectedScopes.length > 0)
+    );
+
+    const {
+        showConfirm: showDiscardConfirm,
+        requestExit,
+        continueEditing,
+        confirmDiscard,
+    } = useFormExitGuard({
+        isOpen: true,
+        isDirty,
+        disabled: loading,
+        onDiscard: () => {
+            clearDraft();
+            setForm({ name: '', type_id: '' });
+            setSelectedScopes([]);
+            setTouched({});
+            setError(null);
+        },
+        onExit: onClose,
     });
     
     useEffect(() => {
@@ -142,7 +169,7 @@ export default function EventForm({ onClose, onCreated }) {
                     </div>
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={requestExit}
                         disabled={loading}
                         aria-label="Close form"
                         className="p-2 text-slate-400 hover:text-slate-600 dark:text-slate-300 rounded-[2px] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 disabled:opacity-50"
@@ -269,7 +296,7 @@ export default function EventForm({ onClose, onCreated }) {
                     <div className="flex items-center gap-3 ml-auto">
                         <button
                             type="button"
-                            onClick={onClose}
+                            onClick={requestExit}
                             disabled={loading}
                             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-[2px] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                         >
@@ -290,6 +317,11 @@ export default function EventForm({ onClose, onCreated }) {
                     </div>
                 </div>
             </form>
+            <DiscardChangesModal
+                isOpen={showDiscardConfirm}
+                onContinueEditing={continueEditing}
+                onDiscardChanges={confirmDiscard}
+            />
         </FormPopup>
     );
 }

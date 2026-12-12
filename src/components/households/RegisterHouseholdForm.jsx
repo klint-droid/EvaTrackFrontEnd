@@ -6,8 +6,10 @@ import {
 import { Input } from "../../ui/Input";
 import { Select } from "../../ui/Select";
 import AutoSaveIndicator from "../ui/AutoSaveIndicator";
+import DiscardChangesModal from "../ui/DiscardChangesModal";
 import FormPopup from "../ui/FormPopup";
 import { loadSavedDraft, useAutoSaveForm } from "../../hooks/useAutoSaveForm";
+import { useFormExitGuard } from "../../hooks/useFormExitGuard";
 import {
     validateRequiredText,
     validateOptionalPhone,
@@ -95,6 +97,52 @@ export default function RegisterHouseholdForm({
                 (d.members.length <= 1 &&
                     !String(d.members[0]?.first_name || "").trim() &&
                     !String(d.members[0]?.last_name || "").trim())),
+    });
+
+    const isDirty = useMemo(() => {
+        if (!isOpen) return false;
+        const hasMemberInput =
+            Array.isArray(members) &&
+            (members.length > 1 ||
+                Boolean(String(members[0]?.first_name || "").trim()) ||
+                Boolean(String(members[0]?.middle_name || "").trim()) ||
+                Boolean(String(members[0]?.last_name || "").trim()) ||
+                Boolean(String(members[0]?.birth_date || "").trim()) ||
+                Boolean(members[0]?.is_pwd) ||
+                Boolean(members[0]?.is_pregnant));
+        return Boolean(
+            String(householdName || "").trim() ||
+            String(contactNumber || "").trim() ||
+            String(emergencyContact || "").trim() ||
+            String(street || "").trim() ||
+            String(purok || "").trim() ||
+            hasMemberInput
+        );
+    }, [isOpen, householdName, contactNumber, emergencyContact, street, purok, members]);
+
+    const {
+        showConfirm: showDiscardConfirm,
+        requestExit,
+        continueEditing,
+        confirmDiscard,
+    } = useFormExitGuard({
+        isOpen: Boolean(isOpen),
+        isDirty,
+        disabled: loading,
+        onDiscard: () => {
+            clearDraft();
+            setHouseholdName("");
+            setContactNumber("");
+            setEmergencyContact("");
+            setStreet("");
+            setPurok("");
+            setBarangay("Mambaling");
+            setCity("Cebu City");
+            setMembers(INITIAL_MEMBERS.map((m) => ({ ...m })));
+            setTouched({});
+            setError(null);
+        },
+        onExit: onClose,
     });
 
     // Lookups
@@ -310,11 +358,7 @@ export default function RegisterHouseholdForm({
                     </div>
                     <button
                         type="button"
-                        onClick={() => {
-                            if (!loading) {
-                                onClose();
-                            }
-                        }}
+                        onClick={requestExit}
                         disabled={loading}
                         aria-label="Close form"
                         className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-[2px] hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
@@ -580,11 +624,7 @@ export default function RegisterHouseholdForm({
                     <div className="flex items-center gap-3 ml-auto">
                         <button
                             type="button"
-                            onClick={() => {
-                                if (!loading) {
-                                    onClose();
-                                }
-                            }}
+                            onClick={requestExit}
                             disabled={loading}
                             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-[2px] transition-colors"
                         >
@@ -611,6 +651,11 @@ export default function RegisterHouseholdForm({
                     </div>
                 </div>
             </form>
+            <DiscardChangesModal
+                isOpen={showDiscardConfirm}
+                onContinueEditing={continueEditing}
+                onDiscardChanges={confirmDiscard}
+            />
         </FormPopup>
     );
 }

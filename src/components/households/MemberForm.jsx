@@ -2,8 +2,10 @@ import { useEffect, useState, useMemo } from 'react';
 import { X, Loader2, User, Users, ShieldAlert, Check, UserPlus, UserCheck, ArrowLeft } from 'lucide-react';
 import { getLookups } from '../../api/lookups/getLookups';
 import AutoSaveIndicator from '../ui/AutoSaveIndicator';
+import DiscardChangesModal from '../ui/DiscardChangesModal';
 import FormPopup from '../ui/FormPopup';
 import { loadSavedDraft, useAutoSaveForm } from '../../hooks/useAutoSaveForm';
+import { useFormExitGuard, serializeFormState } from '../../hooks/useFormExitGuard';
 import { validateRequiredText, validateBirthDate, hasErrors } from '../../utils/formValidation';
 import {
     calculateAgeFromBirthDate,
@@ -55,6 +57,69 @@ export default function MemberForm({ open, onClose, onSave, editingMember }) {
             !String(d.middle_name || '').trim() &&
             !String(d.last_name || '').trim() &&
             !String(d.birth_date || '').trim(),
+    });
+
+    const editBaseline = useMemo(() => {
+        if (!editingMember) return null;
+        return serializeFormState({
+            first_name: editingMember.first_name || '',
+            middle_name: editingMember.middle_name || '',
+            last_name: editingMember.last_name || '',
+            birth_date: editingMember.birth_date || '',
+            gender_id: String(editingMember.gender_id || ''),
+            relationship_id: String(editingMember.relationship_id || ''),
+            civil_status_id: String(editingMember.civil_status_id || ''),
+            vulnerable_group_ids: (editingMember.vulnerable_groups?.map(v => v.id) || []).slice().sort(),
+        });
+    }, [editingMember]);
+
+    const isDirty = useMemo(() => {
+        if (!open) return false;
+        if (editingMember) {
+            return (
+                serializeFormState({
+                    first_name: form.first_name || '',
+                    middle_name: form.middle_name || '',
+                    last_name: form.last_name || '',
+                    birth_date: form.birth_date || '',
+                    gender_id: String(form.gender_id || ''),
+                    relationship_id: String(form.relationship_id || ''),
+                    civil_status_id: String(form.civil_status_id || ''),
+                    vulnerable_group_ids: (form.vulnerable_group_ids || []).slice().sort(),
+                }) !== editBaseline
+            );
+        }
+        return Boolean(
+            String(form.first_name || '').trim() ||
+            String(form.middle_name || '').trim() ||
+            String(form.last_name || '').trim() ||
+            String(form.birth_date || '').trim() ||
+            form.gender_id ||
+            form.relationship_id ||
+            form.civil_status_id ||
+            (Array.isArray(form.vulnerable_group_ids) && form.vulnerable_group_ids.length > 0)
+        );
+    }, [open, editingMember, form, editBaseline]);
+
+    const {
+        showConfirm: showDiscardConfirm,
+        requestExit,
+        continueEditing,
+        confirmDiscard,
+    } = useFormExitGuard({
+        isOpen: Boolean(open),
+        isDirty,
+        disabled: saving,
+        onDiscard: () => {
+            if (!editingMember) {
+                clearDraft();
+            }
+            setForm(EMPTY_FORM);
+            setRestoredDraft(false);
+            setTouched({});
+            setError(null);
+        },
+        onExit: onClose,
     });
 
     // Fetch lookups once on mount
@@ -188,7 +253,7 @@ export default function MemberForm({ open, onClose, onSave, editingMember }) {
 
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={requestExit}
                         aria-label="Close form"
                         className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-[2px] transition-all cursor-pointer shrink-0"
                     >
@@ -439,7 +504,7 @@ export default function MemberForm({ open, onClose, onSave, editingMember }) {
                     <div className="flex items-center gap-3 ml-auto">
                         <button
                             type="button"
-                            onClick={onClose}
+                            onClick={requestExit}
                             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-[2px] transition-all cursor-pointer"
                         >
                             <ArrowLeft size={13} />
@@ -457,6 +522,11 @@ export default function MemberForm({ open, onClose, onSave, editingMember }) {
                     </div>
                 </div>
             </form>
+            <DiscardChangesModal
+                isOpen={showDiscardConfirm}
+                onContinueEditing={continueEditing}
+                onDiscardChanges={confirmDiscard}
+            />
         </FormPopup>
     );
 }

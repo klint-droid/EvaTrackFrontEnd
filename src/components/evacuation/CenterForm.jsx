@@ -8,8 +8,10 @@ import { reverseGeocode } from "../../utils/reverseGeocode";
 import { useAlert } from "../../context/AlertContext";
 import { Input } from "../../ui/Input";
 import AutoSaveIndicator from "../ui/AutoSaveIndicator";
+import DiscardChangesModal from "../ui/DiscardChangesModal";
 import FormPopup from "../ui/FormPopup";
 import { loadSavedDraft, useAutoSaveForm } from "../../hooks/useAutoSaveForm";
+import { useFormExitGuard, serializeFormState } from "../../hooks/useFormExitGuard";
 import { validateRequiredText, validatePositiveInteger, hasErrors } from "../../utils/formValidation";
 import { CEBU_NOMINATIM_VIEWBOX } from "../../utils/mapBounds";
 
@@ -91,7 +93,7 @@ export default function CenterForm({ isOpen, onClose, onSubmit, initialData }) {
     [form.name, form.capacity, lat, lng, osmAddress, searchQuery]
   );
 
-  const { saveStatus } = useAutoSaveForm({
+  const { saveStatus, clearDraft } = useAutoSaveForm({
     storageKey: CENTER_FORM_DRAFT_KEY,
     data: draftData,
     enabled: isOpen && !isEdit,
@@ -102,6 +104,64 @@ export default function CenterForm({ isOpen, onClose, onSubmit, initialData }) {
       !d.lat &&
       !d.lng &&
       !String(d.searchQuery || "").trim(),
+  });
+
+  const editBaseline = useMemo(() => {
+    if (!initialData) return null;
+    return serializeFormState({
+      name: initialData.name || "",
+      capacity: String(initialData.capacity ?? ""),
+      lat: initialData.latitude ? Number(initialData.latitude) : null,
+      lng: initialData.longitude ? Number(initialData.longitude) : null,
+      searchQuery: initialData.osm_address || "",
+    });
+  }, [initialData]);
+
+  const isDirty = useMemo(() => {
+    if (!isOpen) return false;
+    if (isEdit) {
+      return (
+        serializeFormState({
+          name: form.name || "",
+          capacity: String(form.capacity ?? ""),
+          lat: lat != null ? Number(lat) : null,
+          lng: lng != null ? Number(lng) : null,
+          searchQuery: searchQuery || "",
+        }) !== editBaseline
+      );
+    }
+    return Boolean(
+      String(form.name || "").trim() ||
+      String(form.capacity || "").trim() ||
+      lat != null ||
+      lng != null ||
+      String(searchQuery || "").trim()
+    );
+  }, [isOpen, isEdit, form.name, form.capacity, lat, lng, searchQuery, editBaseline]);
+
+  const {
+    showConfirm: showDiscardConfirm,
+    requestExit,
+    continueEditing,
+    confirmDiscard,
+  } = useFormExitGuard({
+    isOpen,
+    isDirty,
+    onDiscard: () => {
+      if (!isEdit) {
+        clearDraft();
+      }
+      setForm({ name: "", capacity: "" });
+      setPosition(null);
+      setLat(null);
+      setLng(null);
+      setOsmAddress(null);
+      setSearchQuery("");
+      setSearchResults([]);
+      setRestoredDraft(false);
+      setTouched({});
+    },
+    onExit: onClose,
   });
 
   const handleSelectLocation = async (pos) => {
@@ -226,7 +286,7 @@ export default function CenterForm({ isOpen, onClose, onSubmit, initialData }) {
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestExit}
             aria-label="Close form"
             className="p-1.5 rounded-[2px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors shrink-0"
           >
@@ -380,7 +440,7 @@ export default function CenterForm({ isOpen, onClose, onSubmit, initialData }) {
         <div className="flex items-center gap-3 ml-auto">
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestExit}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-[2px] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <ArrowLeft size={14} />
@@ -397,6 +457,11 @@ export default function CenterForm({ isOpen, onClose, onSubmit, initialData }) {
         </div>
       </div>
       </form>
+      <DiscardChangesModal
+        isOpen={showDiscardConfirm}
+        onContinueEditing={continueEditing}
+        onDiscardChanges={confirmDiscard}
+      />
     </FormPopup>
   );
 }
