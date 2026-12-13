@@ -19,7 +19,7 @@ export default function HouseholdDetail() {
         memberSearch, setMemberSearch,
         checkInModal, setCheckInModal,
         
-        isAdminUser, isPersonnelUser,
+        isAdminUser, isPersonnelUser, isSuperAdminUser,
         povCenterId, canEdit, canDelete, isEvacuationContext,
         
         openAdd, openEdit, handleSave, handleDelete, handleMemberStatusChange, handleBack,
@@ -115,6 +115,7 @@ export default function HouseholdDetail() {
                 isEvacuated={isEvacuated}
                 isPersonnelUser={isPersonnelUser}
                 isAdminUser={isAdminUser}
+                isSuperAdminUser={isSuperAdminUser}
                 memberSearch={memberSearch}
                 setMemberSearch={setMemberSearch}
                 canEdit={canEdit}

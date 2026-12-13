@@ -87,6 +87,7 @@ export default function VerifyHousehold() {
         badgeText="SafeTrack Integrated"
         subtitle="Search demographic registry, verify arriving households by QR pass, or register on-site walk-ins"
         actions={headerActions}
+        fixedHeight={false}
       >
         <RegistrySearch
           query={query}

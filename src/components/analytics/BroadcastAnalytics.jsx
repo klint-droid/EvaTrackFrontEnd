@@ -384,23 +384,23 @@ export default function BroadcastAnalytics({ analytics }) {
                 </div>
 
                 {recentBroadcasts.length > 0 ? (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                            <thead className="bg-white/70 dark:bg-slate-900/50 text-[10px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-200/80 dark:border-slate-800">
+                    <div className="max-h-[340px] overflow-auto jira-table-scroll">
+                        <table className="w-full min-w-[640px] border-separate border-spacing-0 text-left text-xs bg-white dark:bg-[#1D2125]">
+                            <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-[#22272B]">
                                 <tr>
-                                    <th className="px-4 py-2.5">Advisory Message</th>
-                                    <th className="px-4 py-2.5">Channel</th>
-                                    <th className="px-4 py-2.5">Target</th>
-                                    <th className="px-4 py-2.5 text-center">Delivery</th>
-                                    <th className="px-4 py-2.5 text-right">Dispatched</th>
+                                    <th className="px-3 py-2.5 text-xs font-semibold text-slate-600 dark:text-[#9FADBC] border-b border-r border-slate-200 dark:border-[#38414A]">Advisory Message</th>
+                                    <th className="px-3 py-2.5 text-xs font-semibold text-slate-600 dark:text-[#9FADBC] border-b border-r border-slate-200 dark:border-[#38414A]">Channel</th>
+                                    <th className="px-3 py-2.5 text-xs font-semibold text-slate-600 dark:text-[#9FADBC] border-b border-r border-slate-200 dark:border-[#38414A]">Target</th>
+                                    <th className="px-3 py-2.5 text-xs font-semibold text-slate-600 dark:text-[#9FADBC] border-b border-r border-slate-200 dark:border-[#38414A] text-center">Delivery</th>
+                                    <th className="px-3 py-2.5 text-xs font-semibold text-slate-600 dark:text-[#9FADBC] border-b border-slate-200 dark:border-[#38414A] text-right">Dispatched</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800/80 bg-white dark:bg-slate-900">
+                            <tbody>
                                 {recentBroadcasts.map((item) => (
-                                    <tr key={item.notif_id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
-                                        <td className="px-4 py-2.5 max-w-xs">
+                                    <tr key={item.notif_id} className="hover:bg-slate-50/90 dark:hover:bg-[#22272B] transition-colors">
+                                        <td className="px-3 py-2.5 max-w-xs border-b border-r border-slate-200/80 dark:border-[#2C333A]">
                                             <div className="flex items-center gap-1.5">
-                                                <span className="font-semibold text-slate-800 dark:text-slate-100 truncate" title={item.message}>
+                                                <span className="font-semibold text-slate-800 dark:text-[#DEE4EA] truncate" title={item.message}>
                                                     {item.message || "—"}
                                                 </span>
                                                 {item.is_recurring && (
@@ -408,15 +408,15 @@ export default function BroadcastAnalytics({ analytics }) {
                                                 )}
                                             </div>
                                         </td>
-                                        <td className="px-4 py-2.5 whitespace-nowrap">
-                                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-900/50">
+                                        <td className="px-3 py-2.5 whitespace-nowrap border-b border-r border-slate-200/80 dark:border-[#2C333A]">
+                                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-blue-50 dark:bg-[#1C2B41] text-blue-700 dark:text-[#579DFF] border border-blue-200/60 dark:border-blue-900/50">
                                                 {item.channel === "both" ? "SMS + Push" : item.channel.toUpperCase()}
                                             </span>
                                         </td>
-                                        <td className="px-4 py-2.5 whitespace-nowrap text-slate-600 dark:text-slate-300 font-medium">
+                                        <td className="px-3 py-2.5 whitespace-nowrap text-slate-600 dark:text-[#B6C2CF] font-medium border-b border-r border-slate-200/80 dark:border-[#2C333A]">
                                             {item.target_label}
                                         </td>
-                                        <td className="px-4 py-2.5 whitespace-nowrap text-center font-mono">
+                                        <td className="px-3 py-2.5 whitespace-nowrap text-center font-mono border-b border-r border-slate-200/80 dark:border-[#2C333A]">
                                             <span className="text-emerald-600 dark:text-emerald-400 font-bold">
                                                 {item.sent_count} sent
                                             </span>
@@ -426,7 +426,7 @@ export default function BroadcastAnalytics({ analytics }) {
                                                 </span>
                                             )}
                                         </td>
-                                        <td className="px-4 py-2.5 whitespace-nowrap text-right text-slate-500 dark:text-slate-400">
+                                        <td className="px-3 py-2.5 whitespace-nowrap text-right text-slate-500 dark:text-[#8C9BAB] border-b border-slate-200/80 dark:border-[#2C333A]">
                                             <span className="inline-flex items-center gap-1">
                                                 <Clock size={11} />
                                                 {formatDateTime(item.sent_at)}

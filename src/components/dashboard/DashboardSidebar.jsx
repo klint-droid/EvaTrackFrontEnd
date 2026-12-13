@@ -55,12 +55,15 @@ export default function DashboardSidebar({
             sub: "Enroll evacuee household", 
             color: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/50",
             link: "/household-verification",
-            roles: ["evac_personnel"]
+            roles: ["super_admin", "evac_personnel"]
         },
     ];
 
     const quickActions = BASE_QUICK_ACTIONS.filter((a) => {
-        // Explicitly remove "Register Family" on the admin side
+        if (currentRole === "super_admin") {
+            return true;
+        }
+        // Explicitly remove "Register Family" on the evac_admin side
         if (!isPersonnel && a.label === "Register Family") {
             return false;
         }

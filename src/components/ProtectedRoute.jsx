@@ -30,10 +30,11 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 
   if (!user) return <Navigate to="/login" replace />;
 
+  if (user.role === 'super_admin') {
+    return children;
+  }
+
   if (allowedRoles && Array.isArray(allowedRoles) && !allowedRoles.includes(user.role)) {
-    if (user.role === 'super_admin') {
-      return <Navigate to="/user-management" replace />;
-    }
     return <Navigate to="/dashboard" replace />;
   }
 

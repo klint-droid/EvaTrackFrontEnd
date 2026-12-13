@@ -1,45 +1,25 @@
 import React from 'react';
-import { 
-  Package, MapPin, Clock, ArrowRight, User, CheckCircle2, 
-  AlertTriangle, Droplet, Utensils, HeartPulse, Home, Box,
-  CheckSquare, Tag, ChevronRight, Inbox, Sparkles
+import {
+  MapPin, Droplet, Utensils, HeartPulse, Home, Box, Inbox, Calendar
 } from 'lucide-react';
+import { Table, TableHeader, TableRow, TableHead, TableCell } from '../../ui/Table';
+import { resolveItemEvent } from '../ui/EventLogView';
 
 const getResourceTheme = (resourceType = '') => {
   const lower = resourceType.toLowerCase();
   if (lower.includes('water') || lower.includes('drink')) {
-    return {
-      icon: <Droplet size={16} className="text-sky-500" />,
-      tagBg: 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60',
-      label: 'Water'
-    };
+    return { icon: <Droplet size={14} className="text-sky-500" />, label: 'Water' };
   }
   if (lower.includes('food') || lower.includes('rice') || lower.includes('meal') || lower.includes('canned')) {
-    return {
-      icon: <Utensils size={16} className="text-amber-500" />,
-      tagBg: 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60',
-      label: 'Food'
-    };
+    return { icon: <Utensils size={14} className="text-amber-500" />, label: 'Food' };
   }
   if (lower.includes('med') || lower.includes('aid') || lower.includes('health') || lower.includes('doctor')) {
-    return {
-      icon: <HeartPulse size={16} className="text-rose-500" />,
-      tagBg: 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60',
-      label: 'Medical'
-    };
+    return { icon: <HeartPulse size={14} className="text-rose-500" />, label: 'Medical' };
   }
   if (lower.includes('tent') || lower.includes('blanket') || lower.includes('mat') || lower.includes('shelter')) {
-    return {
-      icon: <Home size={16} className="text-indigo-500" />,
-      tagBg: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/60',
-      label: 'Shelter'
-    };
+    return { icon: <Home size={14} className="text-indigo-500" />, label: 'Shelter' };
   }
-  return {
-    icon: <Box size={16} className="text-slate-400" />,
-    tagBg: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
-    label: 'Logistics'
-  };
+  return { icon: <Box size={14} className="text-slate-400" />, label: 'Logistics' };
 };
 
 const formatTimeAgo = (dateString) => {
@@ -53,131 +33,160 @@ const formatTimeAgo = (dateString) => {
 
 export default function RequestsListView({
   requests = [],
+  events = [],
   loading = false,
-  handleDelete,
   getStatusClass,
   viewingRequest,
-  setViewingRequest
+  setViewingRequest,
+  embedded = false,
 }) {
-  // Sort by newest request first (created_at descending)
   const sortedRequests = [...requests].sort((a, b) => {
     return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
   });
 
-  if (loading && sortedRequests.length === 0) {
-    return (
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center animate-pulse">
-        <div className="h-6 w-48 bg-slate-200 dark:bg-slate-700 rounded-lg mx-auto mb-3" />
-        <div className="h-4 w-64 bg-slate-100 dark:bg-slate-800 rounded mx-auto" />
-      </div>
-    );
-  }
+  const showEventCol = !embedded;
+  const colSpan = showEventCol ? 8 : 7;
 
-  if (sortedRequests.length === 0) {
-    return (
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center">
-        <Inbox size={40} className="text-slate-300 dark:text-slate-600 mx-auto mb-3 animate-bounce" />
-        <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">No resource requests found</h3>
-        <p className="text-xs text-slate-400 mt-1">Submit a new request to see it listed here in real-time.</p>
-      </div>
-    );
+  const tableContent = (
+    <Table>
+          <TableHeader>
+            <tr>
+              <TableHead className="w-32">Request ID</TableHead>
+              <TableHead>Resource Supply Item</TableHead>
+              <TableHead className="w-28">Quantity</TableHead>
+              <TableHead>Evacuation Center</TableHead>
+              {showEventCol && <TableHead className="w-40">Event</TableHead>}
+              <TableHead className="w-32 text-center">Status</TableHead>
+              <TableHead className="w-40">Requester</TableHead>
+              <TableHead className="w-24 text-right">Requested</TableHead>
+            </tr>
+          </TableHeader>
+          <tbody>
+            {loading && sortedRequests.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={colSpan} className="py-16 text-center">
+                  <div className="inline-block w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-2" />
+                  <p className="text-xs font-medium text-slate-400">Loading resource requests...</p>
+                </TableCell>
+              </TableRow>
+            ) : sortedRequests.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={colSpan} className="py-16 text-center">
+                  <Inbox size={28} className="text-slate-300 dark:text-slate-600 mx-auto mb-2" />
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">No resource requests found</p>
+                  <p className="text-xs text-slate-400 mt-1">Submit a new request to see it listed here in real-time.</p>
+                </TableCell>
+              </TableRow>
+            ) : (
+              sortedRequests.map((req) => {
+                const statusKey = req.status?.status_key || req.status || 'pending';
+                const shortId = req.request_id?.slice(-8) || req.request_id;
+                const resourceTheme = getResourceTheme(req.resource_type);
+                const requesterName = req.requester?.name || req.requester?.first_name || 'Officer';
+                const initials = (req.requester?.first_name?.[0] || req.requester?.name?.[0] || 'U').toUpperCase();
+                const isSelected = viewingRequest?.request_id === req.request_id;
+                const matchedEvent = showEventCol ? resolveItemEvent(req, events) : null;
+
+                return (
+                  <TableRow
+                    key={req.request_id}
+                    isSelected={isSelected}
+                    onClick={() => setViewingRequest(req)}
+                    className="cursor-pointer group"
+                  >
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span className="shrink-0">{resourceTheme.icon}</span>
+                        <span className="font-mono text-xs font-semibold text-blue-600 dark:text-[#579DFF] group-hover:underline">
+                          {shortId}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="max-w-xs">
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-slate-900 dark:text-[#DEE4EA] truncate capitalize">
+                          {req.resource_type || (req.request_type ? `${req.request_type} Request` : 'Supplies')}
+                        </p>
+                        {req.description && (
+                          <p className="text-[11px] text-slate-400 dark:text-[#8C9BAB] truncate">
+                            {req.description}
+                          </p>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-semibold text-blue-600 dark:text-[#579DFF] tabular-nums">
+                      {req.quantity ? `${req.quantity.toLocaleString()} ${req.unit || 'units'}` : '—'}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-[#B6C2CF] max-w-[200px]">
+                        <MapPin size={12} className="text-slate-400 shrink-0" />
+                        <span className="truncate">{req.center?.name || 'Unspecified Center'}</span>
+                      </div>
+                    </TableCell>
+                    {showEventCol && (
+                      <TableCell>
+                        {matchedEvent ? (
+                          <span
+                            title={matchedEvent.name}
+                            className="inline-flex items-center gap-1.5 max-w-[160px] rounded px-2 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200/80 dark:bg-[#282E33] dark:text-[#B6C2CF] dark:border-[#38414A]"
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                                !matchedEvent.ended_at ? 'bg-emerald-500' : 'bg-slate-400'
+                              }`}
+                            />
+                            <span className="truncate">{matchedEvent.name}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-xs text-slate-400 dark:text-[#8C9BAB]">
+                            <Calendar size={11} className="opacity-60" />
+                            <span>General</span>
+                          </span>
+                        )}
+                      </TableCell>
+                    )}
+                    <TableCell className="text-center">
+                      <span className={`whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${getStatusClass(statusKey)}`}>
+                        {statusKey.toUpperCase()}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2 min-w-0 max-w-[160px]">
+                        <div
+                          className="w-6 h-6 rounded-full bg-blue-600 dark:bg-[#0C66E4] text-white text-[10px] font-bold flex items-center justify-center shrink-0"
+                          title={`Requested by: ${requesterName}`}
+                        >
+                          {initials}
+                        </div>
+                        <span className="text-xs text-slate-700 dark:text-[#B6C2CF] truncate">
+                          {requesterName}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-xs text-slate-500 dark:text-[#8C9BAB] tabular-nums">
+                      {formatTimeAgo(req.created_at)}
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </tbody>
+        </Table>
+  );
+
+  if (embedded) {
+    return tableContent;
   }
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-      
-      {/* List Header */}
-      <div className="grid grid-cols-12 gap-3 px-6 py-3.5 border-b border-slate-100 dark:border-slate-800 text-[11px] font-black uppercase tracking-wider text-slate-400 select-none bg-slate-50/70 dark:bg-slate-800/40">
-        <div className="col-span-2 flex items-center gap-2">
-          <span>Request ID</span>
-        </div>
-        <div className="col-span-3">
-          <span>Resource Supply Item</span>
-        </div>
-        <div className="col-span-3">
-          <span>Evacuation Center</span>
-        </div>
-        <div className="col-span-2 text-center">
-          <span>Status</span>
-        </div>
-        <div className="col-span-2 text-right">
-          <span>Requested</span>
-        </div>
+    <div className="h-[calc(100vh-17.5rem)] min-h-[380px] bg-white dark:bg-[#1D2125] rounded-lg border border-slate-200 dark:border-[#2C333A] flex flex-col overflow-hidden shadow-xs">
+      <div className="flex-1 min-h-0 overflow-auto jira-table-scroll">
+        {tableContent}
       </div>
 
-      {/* List Rows */}
-      <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
-        {sortedRequests.map((req) => {
-          const statusKey = req.status?.status_key || req.status || 'pending';
-          const shortId = req.request_id?.slice(-8) || req.request_id;
-          const resourceTheme = getResourceTheme(req.resource_type);
-          const initials = (req.requester?.first_name?.[0] || req.requester?.name?.[0] || 'U').toUpperCase();
-
-          const isSelected = viewingRequest?.request_id === req.request_id;
-
-          return (
-            <div
-              key={req.request_id}
-              onClick={() => setViewingRequest(req)}
-              className={`grid grid-cols-12 gap-3 px-6 py-4 items-center hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors cursor-pointer group text-left ${
-                isSelected ? 'bg-blue-50/50 dark:bg-blue-950/30' : ''
-              }`}
-            >
-              {/* Request ID */}
-              <div className="col-span-2 flex items-center gap-2">
-                <span className="font-mono text-xs font-black text-slate-700 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                  {shortId}
-                </span>
-              </div>
-
-              {/* Resource Summary & Quantity */}
-              <div className="col-span-3 flex items-center gap-3 min-w-0 pr-3">
-                <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center flex-shrink-0 border border-slate-200/60 dark:border-slate-700/60">
-                  {resourceTheme.icon}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors capitalize">
-                    {req.resource_type || (req.request_type ? `${req.request_type} Request` : 'Supplies')}
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 truncate flex items-center gap-2 mt-0.5">
-                    {req.quantity ? (
-                      <span className="font-extrabold text-blue-600 dark:text-blue-400">{req.quantity.toLocaleString()} {req.unit || 'units'}</span>
-                    ) : null}
-                    {req.description && (
-                      <>
-                        <span>•</span>
-                        <span className="truncate">{req.description}</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Evacuation Center */}
-              <div className="col-span-3 flex items-center gap-1.5 min-w-0 text-xs text-slate-700 dark:text-slate-300">
-                <MapPin size={13} className="text-blue-500 flex-shrink-0" />
-                <span className="truncate font-semibold">{req.center?.name || 'Unspecified Center'}</span>
-              </div>
-
-              {/* Status Badge */}
-              <div className="col-span-2 flex justify-center">
-                <span className={`whitespace-nowrap px-2.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border ${getStatusClass(statusKey)}`}>
-                  {statusKey.toUpperCase()}
-                </span>
-              </div>
-
-              {/* Requester & Created Time */}
-              <div className="col-span-2 flex items-center justify-end gap-2 text-right">
-                <div className="text-xs font-mono font-bold text-slate-400 dark:text-slate-400">
-                  {formatTimeAgo(req.created_at)}
-                </div>
-                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0 shadow-xs" title={`Requested by: ${req.requester?.name || 'Officer'}`}>
-                  {initials}
-                </div>
-              </div>
-            </div>
-          );
-        })}
+      {/* Jira-Style Sticky Footer */}
+      <div className="shrink-0 flex items-center justify-center border-t border-slate-200 dark:border-[#2C333A] bg-slate-50/95 dark:bg-[#1D2125] px-4 py-2 text-xs font-medium text-slate-500 dark:text-[#9FADBC] tabular-nums">
+        {sortedRequests.length} of {sortedRequests.length}
       </div>
     </div>
   );

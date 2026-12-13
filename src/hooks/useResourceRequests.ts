@@ -49,9 +49,10 @@ export const useResourceRequests = () => {
   const canUpdateStatus: boolean = false; // Admins cannot update status; handled by external system
   const canCreate: boolean = can('requests:create');
 
-  const showMessage = (text: string, type: string = 'success') => {
-    setMessage({ text, type });
-    setTimeout(() => setMessage(null), 3500);
+  const showMessage = (text: string, type: string = 'success', title?: string) => {
+    const toastType = type === 'error' ? 'danger' : type;
+    const toastTitle = title || (toastType === 'danger' ? 'Request Failed' : toastType === 'warning' ? 'Warning' : 'Resource Request');
+    showAlert(text, toastTitle, toastType);
   };
 
   // 2. Centers query (shared cache with UserManagement)
@@ -220,10 +221,10 @@ export const useResourceRequests = () => {
   const displayedRequests = (selectedEventId === "all" || selectedEventId === "all_history" || !selectedEventId)
     ? requests
     : requests.filter((req: any) => {
-        const evt = activeEvents.find((e: any) => e.event_id === selectedEventId);
+        const evt = activeEvents.find((e: any) => String(e.event_id) === String(selectedEventId));
         if (!evt) return true;
 
-        if (req.center?.current_event_id === selectedEventId) return true;
+        if (req.event_id && String(req.event_id) === String(selectedEventId)) return true;
 
         const reqTime = new Date(req.created_at).getTime();
         const startTime = new Date(evt.started_at).getTime();

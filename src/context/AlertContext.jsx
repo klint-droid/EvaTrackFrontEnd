@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
 import AlertConfirmModal from '../components/AlertConfirmModal';
+import FlagToastContainer from '../components/ui/FlagToast';
 
 const AlertContext = createContext();
 
@@ -21,6 +22,23 @@ export const AlertProvider = ({ children }) => {
     showCancel: false,
   });
 
+  const [toasts, setToasts] = useState([]);
+  const toastCounterRef = useRef(0);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => {
+      const target = prev.find((t) => t.id === id);
+      if (target?.onDismiss) {
+        try {
+          target.onDismiss();
+        } catch {
+          // ignore callback errors
+        }
+      }
+      return prev.filter((t) => t.id !== id);
+    });
+  }, []);
+
   const closeAlert = useCallback(() => {
     setModalState((prev) => {
       if (prev.onClose) prev.onClose();
@@ -33,27 +51,47 @@ export const AlertProvider = ({ children }) => {
       closeAlert();
       return;
     }
-    
+
     try {
-      setModalState(prev => ({ ...prev, isLoading: true }));
+      setModalState((prev) => ({ ...prev, isLoading: true }));
       await modalState.onConfirm();
     } finally {
       closeAlert();
     }
   }, [modalState, closeAlert]);
 
-  const showAlert = useCallback((message, title = 'Alert', type = 'info', onConfirm = null) => {
-    setModalState({
-      isOpen: true,
-      title,
-      message,
-      type,
-      confirmText: 'OK',
-      cancelText: null,
-      onConfirm: onConfirm || null,
-      onClose: null,
-      isLoading: false,
+  /**
+   * Displays a Jira-style bottom-left flag toast notification for success / failure / warning / info feedback.
+   */
+  const showAlert = useCallback((message, title = '', type = 'info', onDismissCallback = null) => {
+    toastCounterRef.current += 1;
+    const id = `toast-${Date.now()}-${toastCounterRef.current}`;
+
+    const normalizedType = type === 'error' ? 'danger' : (type || 'info');
+    const fallbackTitle =
+      normalizedType === 'success'
+        ? 'Success'
+        : normalizedType === 'danger'
+        ? 'Action Failed'
+        : normalizedType === 'warning'
+        ? 'Warning'
+        : 'Notice';
+
+    setToasts((prev) => {
+      const next = [
+        ...prev,
+        {
+          id,
+          title: title || fallbackTitle,
+          message,
+          type: normalizedType,
+          onDismiss: typeof onDismissCallback === 'function' ? onDismissCallback : null,
+        },
+      ];
+      return next.slice(-4);
     });
+
+    return id;
   }, []);
 
   const showConfirm = useCallback((message, onConfirm, title = 'Confirm', type = 'warning', confirmText = 'Confirm') => {
@@ -72,7 +110,7 @@ export const AlertProvider = ({ children }) => {
   }, []);
 
   return (
-    <AlertContext.Provider value={{ showAlert, showConfirm, closeAlert }}>
+    <AlertContext.Provider value={{ showAlert, showToast: showAlert, dismissToast, showConfirm, closeAlert }}>
       {children}
       <AlertConfirmModal
         isOpen={modalState.isOpen}
@@ -85,6 +123,7 @@ export const AlertProvider = ({ children }) => {
         onClose={closeAlert}
         isLoading={modalState.isLoading}
       />
+      <FlagToastContainer toasts={toasts} onDismiss={dismissToast} />
     </AlertContext.Provider>
   );
 };

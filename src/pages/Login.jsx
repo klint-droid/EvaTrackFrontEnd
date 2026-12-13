@@ -76,11 +76,7 @@ function Login() {
       const loggedInUser = response.data.user;
       useUserStore.getState().setUser(loggedInUser);
 
-      if (loggedInUser?.role === "super_admin") {
-        navigate("/user-management");
-      } else {
-        navigate("/dashboard");
-      }
+      navigate("/dashboard");
     } catch (err) {
       console.error(err);
       setError(

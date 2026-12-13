@@ -6,15 +6,11 @@ import {
   Minus,
   Check,
   MoreVertical,
-  SlidersHorizontal,
-  X,
 } from "lucide-react";
-import Popover from "@mui/material/Popover";
-import Tooltip from "@mui/material/Tooltip";
 
 /**
- * Custom Checkbox component strictly matching the design specification.
- * Supports checked state, indeterminate state, minus/check icons, and accessibility.
+ * Jira-style crisp Checkbox component.
+ * Supports checked state, indeterminate state, and accessibility.
  */
 export function Checkbox({ checked, indeterminate, onChange, ariaLabel, className = "" }) {
   const ref = useRef(null);
@@ -33,30 +29,30 @@ export function Checkbox({ checked, indeterminate, onChange, ariaLabel, classNam
         e.stopPropagation();
         onChange?.(e);
       }}
-      className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-1 ${
+      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-[#1D2125] ${
         checked || indeterminate
-          ? "border-blue-600 bg-blue-600 dark:border-blue-500 dark:bg-blue-500"
-          : "border-gray-300 bg-white hover:border-gray-400 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600"
+          ? "border-blue-600 bg-blue-600 dark:border-[#579DFF] dark:bg-[#579DFF]"
+          : "border-slate-300 bg-white hover:border-slate-400 dark:border-[#596773] dark:bg-[#22272B] dark:hover:border-[#8C9BAB]"
       } ${className}`}
     >
       {indeterminate ? (
-        <Minus size={12} strokeWidth={3} className="text-white" />
+        <Minus size={11} strokeWidth={3} className="text-white dark:text-[#1D2125]" />
       ) : checked ? (
-        <Check size={12} strokeWidth={3} className="text-white" />
+        <Check size={11} strokeWidth={3} className="text-white dark:text-[#1D2125]" />
       ) : null}
     </button>
   );
 }
 
 /**
- * StatusBadge component with colored dot indicator and pill background.
+ * StatusBadge component with colored dot indicator and subtle pill background.
  */
 export function StatusBadge({ value, label, type, color, className = "" }) {
   const text = label || value || type || "";
   const textLower = String(text).toLowerCase();
 
-  let bgClass = "bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-slate-300";
-  let dotClass = "bg-gray-400 dark:bg-slate-500";
+  let bgClass = "bg-slate-100 text-slate-600 dark:bg-[#282E33] dark:text-[#B6C2CF] border border-slate-200/80 dark:border-[#38414A]";
+  let dotClass = "bg-slate-400 dark:bg-[#8C9BAB]";
 
   const isGreen =
     color === "green" ||
@@ -73,22 +69,22 @@ export function StatusBadge({ value, label, type, color, className = "" }) {
     ["medium", "acknowledged", "scheduled", "unverified"].includes(textLower);
 
   if (isGreen) {
-    bgClass = "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/40";
+    bgClass = "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50";
     dotClass = "bg-emerald-500";
   } else if (isRed) {
-    bgClass = "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200/50 dark:border-rose-800/40";
+    bgClass = "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/50";
     dotClass = "bg-rose-500";
   } else if (isBlue) {
-    bgClass = "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200/50 dark:border-blue-800/40";
+    bgClass = "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/50";
     dotClass = "bg-blue-500";
   } else if (isAmber) {
-    bgClass = "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/50 dark:border-amber-800/40";
+    bgClass = "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/50";
     dotClass = "bg-amber-500";
   }
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${bgClass} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-[4px] px-2 py-0.5 text-[11px] font-semibold ${bgClass} ${className}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
       {text}
@@ -104,15 +100,15 @@ export function SortableHeader({ label, direction, onClick, className = "" }) {
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors ${className}`}
+      className={`inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-[#9FADBC] dark:hover:text-[#DEE4EA] transition-colors ${className}`}
     >
       {label}
       {direction === "asc" ? (
-        <ChevronUp size={13} className="text-gray-700 dark:text-slate-200" />
+        <ChevronUp size={13} className="text-slate-700 dark:text-[#DEE4EA]" />
       ) : direction === "desc" ? (
-        <ChevronDown size={13} className="text-gray-700 dark:text-slate-200" />
+        <ChevronDown size={13} className="text-slate-700 dark:text-[#DEE4EA]" />
       ) : (
-        <ChevronDown size={13} className="text-gray-300 dark:text-slate-600" />
+        <ChevronDown size={13} className="text-slate-400 dark:text-[#596773]" />
       )}
     </button>
   );
@@ -160,7 +156,6 @@ export function RowMenu({ actions = [], onDelete, onEdit, onDuplicate, onView, c
       const spaceBelow = window.innerHeight - rect.bottom;
       const spaceAbove = rect.top;
 
-      // Only open upwards if space below is too tight (< 190px) AND there is actually more space above
       const openUp = spaceBelow < 190 && spaceAbove > spaceBelow;
 
       setCoords({
@@ -190,9 +185,9 @@ export function RowMenu({ actions = [], onDelete, onEdit, onDuplicate, onView, c
         type="button"
         onClick={handleToggle}
         aria-label="Row actions"
-        className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer"
+        className="rounded p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:text-[#8C9BAB] dark:hover:bg-[#38414A] dark:hover:text-[#DEE4EA] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer transition-colors"
       >
-        <MoreVertical size={16} />
+        <MoreVertical size={15} />
       </button>
 
       {open &&
@@ -205,7 +200,7 @@ export function RowMenu({ actions = [], onDelete, onEdit, onDuplicate, onView, c
               bottom: coords.bottom !== undefined ? `${coords.bottom}px` : "auto",
               right: `${coords.right}px`,
             }}
-            className="z-[9999] w-40 overflow-hidden rounded-xl border border-gray-200 bg-white py-1.5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in zoom-in-95 duration-100 text-left"
+            className="z-[9999] w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-2xl dark:border-[#38414A] dark:bg-[#282E33] animate-in fade-in zoom-in-95 duration-100 text-left"
             onClick={(e) => e.stopPropagation()}
           >
             {allActions.map((action, idx) => (
@@ -213,10 +208,10 @@ export function RowMenu({ actions = [], onDelete, onEdit, onDuplicate, onView, c
                 key={idx}
                 type="button"
                 disabled={action.disabled}
-                className={`block w-full px-3.5 py-2 text-left text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+                className={`block w-full px-3.5 py-2 text-left text-xs font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
                   action.danger
-                    ? "text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
-                    : "text-gray-700 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                    ? "text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    : "text-slate-700 hover:bg-slate-100 dark:text-[#B6C2CF] dark:hover:bg-[#38414A] dark:hover:text-white"
                 }`}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -235,28 +230,38 @@ export function RowMenu({ actions = [], onDelete, onEdit, onDuplicate, onView, c
 }
 
 /**
- * Main Table container.
+ * Main Table container — Jira-style bordered grid table.
+ * Uses border-separate + border-spacing-0 so sticky headers keep crisp hairline borders during scroll.
+ * Pass `scrollHeight` when using Table standalone outside TableLayout.
  */
-export function Table({ children, className = "", ...props }) {
-  return (
-    <div className="w-full overflow-x-auto">
-      <table
-        className={`w-full min-w-[900px] border-collapse text-left text-sm text-gray-700 dark:text-slate-200 ${className}`}
-        {...props}
-      >
-        {children}
-      </table>
-    </div>
+export function Table({ children, className = "", scrollHeight = "", ...props }) {
+  const tableEl = (
+    <table
+      className={`w-full min-w-[780px] border-separate border-spacing-0 text-left text-xs text-slate-700 dark:text-[#B6C2CF] bg-white dark:bg-[#1D2125] ${className}`}
+      {...props}
+    >
+      {children}
+    </table>
   );
+
+  if (scrollHeight) {
+    return (
+      <div className={`w-full overflow-auto jira-table-scroll ${scrollHeight}`}>
+        {tableEl}
+      </div>
+    );
+  }
+
+  return tableEl;
 }
 
 /**
- * TableHeader container.
+ * Sticky Jira-style TableHeader container.
  */
 export function TableHeader({ children, className = "", ...props }) {
   return (
     <thead
-      className={`border-b border-gray-100 bg-gray-50/80 dark:border-slate-800 dark:bg-slate-900/80 ${className}`}
+      className={`sticky top-0 z-20 bg-slate-50 dark:bg-[#22272B] ${className}`}
       {...props}
     >
       {children}
@@ -265,15 +270,15 @@ export function TableHeader({ children, className = "", ...props }) {
 }
 
 /**
- * TableRow component.
+ * Jira-style TableRow component with crisp hover and blue selection highlight.
  */
 export function TableRow({ children, className = "", isSelected, ...props }) {
   return (
     <tr
-      className={`border-b border-gray-50 text-sm transition-colors last:border-0 dark:border-slate-800/60 ${
+      className={`text-xs transition-colors ${
         isSelected
-          ? "bg-blue-50/40 dark:bg-blue-950/30"
-          : "hover:bg-gray-50 dark:hover:bg-slate-800/50"
+          ? "bg-blue-50/85 dark:bg-[#1C2B41] hover:bg-blue-100/70 dark:hover:bg-[#223550]"
+          : "bg-white dark:bg-[#1D2125] hover:bg-slate-50/90 dark:hover:bg-[#22272B]"
       } ${className}`}
       {...props}
     >
@@ -283,7 +288,7 @@ export function TableRow({ children, className = "", isSelected, ...props }) {
 }
 
 /**
- * TableHead component featuring Material UI Popover Column Filtering.
+ * Clean Jira-style TableHead component (per-column filters removed).
  */
 export function TableHead({
   children,
@@ -291,179 +296,38 @@ export function TableHead({
   sortable,
   direction,
   onSort,
-  filterable,
-  filterValue,
-  onFilterChange,
-  filterOptions,
-  filterPlaceholder,
+  // Legacy filter props safely ignored so callers never break
+  filterable: _filterable,
+  filterValue: _filterValue,
+  onFilterChange: _onFilterChange,
+  filterOptions: _filterOptions,
+  filterPlaceholder: _filterPlaceholder,
   ...props
 }) {
-  const [anchorEl, setAnchorEl] = useState(null);
-  const isFilterOpen = Boolean(anchorEl);
-  const isFilterActive =
-    filterValue !== undefined && filterValue !== null && String(filterValue).trim() !== "";
-
-  const handleFilterClick = (event) => {
-    event.stopPropagation();
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleFilterClose = () => {
-    setAnchorEl(null);
-  };
-
-  const columnLabel = typeof children === "string" ? children : "column";
-
   return (
     <th
-      className={`px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-slate-400 whitespace-nowrap ${className}`}
+      className={`px-3 py-2.5 text-left text-xs font-semibold text-slate-600 dark:text-[#9FADBC] whitespace-nowrap border-b border-r border-slate-200 dark:border-[#38414A] last:border-r-0 bg-slate-50 dark:bg-[#22272B] select-none ${className}`}
       {...props}
     >
-      <div className="inline-flex items-center gap-1.5">
-        {sortable ? (
-          <SortableHeader label={children} direction={direction} onClick={onSort} />
-        ) : (
-          <span>{children}</span>
-        )}
-
-        {filterable && (
-          <>
-            <Tooltip title={`Filter by ${columnLabel}`}>
-              <button
-                type="button"
-                onClick={handleFilterClick}
-                className={`p-1 rounded-md transition-colors focus:outline-none ${
-                  isFilterActive
-                    ? "text-blue-600 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-400 font-bold"
-                    : "text-gray-400 hover:bg-gray-200/60 hover:text-gray-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
-                }`}
-              >
-                <SlidersHorizontal size={13} className={isFilterActive ? "stroke-[2.5]" : "stroke-2"} />
-              </button>
-            </Tooltip>
-
-            {/* Material UI Popover for per-column filter control */}
-            <Popover
-              open={isFilterOpen}
-              anchorEl={anchorEl}
-              onClose={handleFilterClose}
-              anchorOrigin={{
-                vertical: "bottom",
-                horizontal: "left",
-              }}
-              transformOrigin={{
-                vertical: "top",
-                horizontal: "left",
-              }}
-              PaperProps={{
-                className: "bg-white dark:bg-[#1c2128] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/80 shadow-2xl rounded-xl p-3 font-sans",
-                style: {
-                  borderRadius: "12px",
-                  padding: "12px",
-                  width: "240px",
-                },
-              }}
-              sx={{
-                "& .MuiPaper-root": {
-                  backgroundColor: "#ffffff",
-                  color: "#1e293b",
-                  borderColor: "rgba(226, 232, 240, 0.8)",
-                  ".dark &": {
-                    backgroundColor: "#1c2128 !important",
-                    color: "#f1f5f9 !important",
-                    borderColor: "rgba(51, 65, 85, 0.8) !important",
-                  },
-                },
-              }}
-            >
-              <div className="space-y-3 font-sans text-left">
-                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700/80 pb-2">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100">
-                    Filter {columnLabel}
-                  </span>
-                  {isFilterActive && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onFilterChange?.("");
-                        handleFilterClose();
-                      }}
-                      className="flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400"
-                    >
-                      <X size={12} /> Clear
-                    </button>
-                  )}
-                </div>
-
-                {filterOptions && filterOptions.length > 0 ? (
-                  <div className="space-y-1 max-h-48 overflow-y-auto">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onFilterChange?.("");
-                        handleFilterClose();
-                      }}
-                      className={`block w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                        !filterValue
-                          ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-bold border border-blue-100 dark:border-blue-800/40"
-                          : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#2d333b]"
-                      }`}
-                    >
-                      All ({columnLabel})
-                    </button>
-                    {filterOptions.map((opt) => {
-                      const val = typeof opt === "object" ? opt.value : opt;
-                      const lbl = typeof opt === "object" ? opt.label : opt;
-                      const isSelected =
-                        String(filterValue).toLowerCase() === String(val).toLowerCase();
-                      return (
-                        <button
-                          key={val}
-                          type="button"
-                          onClick={() => {
-                            onFilterChange?.(val);
-                            handleFilterClose();
-                          }}
-                          className={`block w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                            isSelected
-                              ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-bold border border-blue-100 dark:border-blue-800/40"
-                              : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#2d333b]"
-                          }`}
-                        >
-                          {lbl}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <input
-                      type="text"
-                      value={filterValue || ""}
-                      onChange={(e) => onFilterChange?.(e.target.value)}
-                      placeholder={filterPlaceholder || `Search ${columnLabel}...`}
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-[#161b22] placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-colors"
-                      autoFocus
-                    />
-                  </div>
-                )}
-              </div>
-            </Popover>
-          </>
-        )}
-      </div>
+      {sortable ? (
+        <SortableHeader label={children} direction={direction} onClick={onSort} />
+      ) : (
+        children
+      )}
     </th>
   );
 }
 
 /**
- * TableCell component.
+ * Jira-style bordered TableCell component.
  */
 export function TableCell({ children, className = "", isBold, ...props }) {
   return (
     <td
-      className={`px-3.5 py-2 text-xs whitespace-nowrap ${
-        isBold ? "font-semibold text-gray-900 dark:text-slate-100" : "text-gray-600 dark:text-slate-300"
+      className={`px-3 py-2.5 text-xs whitespace-nowrap border-b border-r border-slate-200/80 dark:border-[#2C333A] last:border-r-0 align-middle ${
+        isBold
+          ? "font-semibold text-slate-900 dark:text-[#DEE4EA]"
+          : "text-slate-600 dark:text-[#B6C2CF]"
       } ${className}`}
       {...props}
     >

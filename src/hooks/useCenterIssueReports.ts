@@ -49,9 +49,10 @@ export const useCenterIssueReports = () => {
   const canUpdateStatus: boolean = can('issues:update_status');
   const canChooseCenter: boolean = can('centers:choose');
 
-  const showMessage = (text: string, type: string = 'success') => {
-    setMessage({ text, type });
-    setTimeout(() => setMessage(null), 3500);
+  const showMessage = (text: string, type: string = 'success', title?: string) => {
+    const toastType = type === 'error' ? 'danger' : type;
+    const toastTitle = title || (toastType === 'danger' ? 'Report Failed' : toastType === 'warning' ? 'Warning' : 'Issue Report');
+    showAlert(text, toastTitle, toastType);
   };
 
   const normalizeArray = (res: any): any[] => {
@@ -248,10 +249,10 @@ export const useCenterIssueReports = () => {
   const displayedReports = (selectedEventId === "all" || selectedEventId === "all_history" || !selectedEventId)
     ? reports
     : reports.filter((report: any) => {
-        const evt = activeEvents.find((e: any) => e.event_id === selectedEventId);
+        const evt = activeEvents.find((e: any) => String(e.event_id) === String(selectedEventId));
         if (!evt) return true;
 
-        if (report.center?.current_event_id === selectedEventId) return true;
+        if (report.event_id && String(report.event_id) === String(selectedEventId)) return true;
 
         const reportTime = new Date(report.created_at).getTime();
         const startTime = new Date(evt.started_at).getTime();

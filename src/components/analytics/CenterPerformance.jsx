@@ -125,26 +125,26 @@ export default function CenterPerformance({ analytics, isPersonnel }) {
                     </div>
 
                     {/* Centers detail utilization list */}
-                    <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
-                        <Table>
-                            <TableHeader className="text-xs uppercase bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400">
-                                <TableRow>
-                                    <TableHead className="px-5 py-3 font-semibold">Evacuation Center</TableHead>
-                                    <TableHead className="px-5 py-3 font-semibold text-center">Households</TableHead>
-                                    <TableHead className="px-5 py-3 font-semibold text-center">Occupants</TableHead>
-                                    <TableHead className="px-5 py-3 font-semibold text-center">Total Capacity</TableHead>
-                                    <TableHead className="px-5 py-3 font-semibold">Capacity Index</TableHead>
-                                    <TableHead className="px-5 py-3 font-semibold text-right">Status</TableHead>
-                                </TableRow>
+                    <div className="border border-slate-200 dark:border-[#2C333A] rounded-lg overflow-hidden bg-white dark:bg-[#1D2125]">
+                        <Table scrollHeight="max-h-[380px]">
+                            <TableHeader>
+                                <tr>
+                                    <TableHead>Evacuation Center</TableHead>
+                                    <TableHead className="text-center">Households</TableHead>
+                                    <TableHead className="text-center">Occupants</TableHead>
+                                    <TableHead className="text-center">Total Capacity</TableHead>
+                                    <TableHead>Capacity Index</TableHead>
+                                    <TableHead className="text-right">Status</TableHead>
+                                </tr>
                             </TableHeader>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                            <tbody>
                                 {centers.map((center) => (
-                                    <TableRow key={center.center_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                                        <TableCell className="px-5 py-3.5 font-bold text-slate-900 dark:text-slate-100">{center.name}</TableCell>
-                                        <TableCell className="px-5 py-3.5 text-center font-medium text-slate-700 dark:text-slate-300">{center.households}</TableCell>
-                                        <TableCell className="px-5 py-3.5 text-center font-bold text-slate-900 dark:text-slate-100">{center.occupancy}</TableCell>
-                                        <TableCell className="px-5 py-3.5 text-center font-medium text-slate-500 dark:text-slate-400">{center.capacity}</TableCell>
-                                        <TableCell className="px-5 py-3.5 min-w-[180px]">
+                                    <TableRow key={center.center_id}>
+                                        <TableCell isBold>{center.name}</TableCell>
+                                        <TableCell className="text-center font-medium">{center.households}</TableCell>
+                                        <TableCell className="text-center font-bold text-slate-900 dark:text-[#DEE4EA]">{center.occupancy}</TableCell>
+                                        <TableCell className="text-center">{center.capacity}</TableCell>
+                                        <TableCell className="min-w-[180px]">
                                             <div className="flex items-center gap-3">
                                                 <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700">
                                                     <div 
@@ -158,7 +158,7 @@ export default function CenterPerformance({ analytics, isPersonnel }) {
                                                 <span className="text-xs font-bold text-slate-500 dark:text-slate-400 min-w-[35px]">{center.utilization_pct}%</span>
                                             </div>
                                         </TableCell>
-                                        <TableCell className="px-5 py-3.5 text-right">
+                                        <TableCell className="text-right">
                                             <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border
                                                 ${center.status === "critical" ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/50"
                                                   : (center.status === "warning" ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/50"

@@ -89,7 +89,8 @@ const DashboardLayout = () => {
         location.pathname.startsWith("/resource-requests") ||
         location.pathname.startsWith("/user-management") ||
         location.pathname.startsWith("/evacuation-alerts") ||
-        location.pathname.startsWith("/evacuation-centers/");
+        location.pathname.startsWith("/evacuation-centers") ||
+        location.pathname === "/households";
 
     return (
         <div className="flex flex-col h-screen bg-[#f8fafc] dark:bg-slate-950 font-sans text-slate-800 dark:text-slate-100 transition-colors duration-300">
@@ -100,7 +101,7 @@ const DashboardLayout = () => {
                 {/* LEFT: Logo + Sidebar Toggle */}
                 <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
                     {/* LOGO */}
-                    <TargetLogo onClick={() => navigate(user?.role === "super_admin" ? "/user-management" : "/dashboard")} />
+                    <TargetLogo onClick={() => navigate("/dashboard")} />
 
                     {/* SIDEBAR PANEL TOGGLE ICON */}
                     <button

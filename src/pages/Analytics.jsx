@@ -5,6 +5,7 @@ import { exportAnalyticsData } from "../api/evacuationRecords/exportAnalyticsDat
 
 // Extracted Components
 import AnalyticsHeader from "../components/analytics/AnalyticsHeader";
+import BdrrmcReportModal from "../components/analytics/BdrrmcReportModal";
 import AnalyticsFilters, { DEFAULT_RANGE } from "../components/analytics/AnalyticsFilters";
 import AnalyticsKPIs from "../components/analytics/AnalyticsKPIs";
 import EvacuationTrendsChart from "../components/analytics/EvacuationTrendsChart";
@@ -66,20 +67,8 @@ export default function Analytics() {
 
     const defaultSelection = resolveDefaultEventAndRange(events);
 
-    // Export Dropdown State
-    const [exportDropdown, setExportDropdown] = useState(false);
-    const [exporting, setExporting] = useState(false);
-    const exportRef = useRef(null);
-
-    useEffect(() => {
-        const handleClickOutside = (e) => {
-            if (exportRef.current && !exportRef.current.contains(e.target)) {
-                setExportDropdown(false);
-            }
-        };
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
+    // BDRRMC Report Modal State
+    const [bdrrmcModalOpen, setBdrrmcModalOpen] = useState(false);
 
     const handleEventChange = (nextEventId, explicitRange = null) => {
         setSelectedEventId(nextEventId);
@@ -87,24 +76,6 @@ export default function Analytics() {
             setRange(explicitRange);
         } else if (nextEventId !== "all") {
             setRange("all");
-        }
-    };
-
-    const handleExport = async (pathType, format) => {
-        setExporting(true);
-        setExportDropdown(false);
-        try {
-            await exportAnalyticsData(pathType, {
-                event_id: selectedEventId,
-                center_id: selectedCenterId,
-                range: range,
-                format: format,
-            });
-        } catch (err) {
-            console.error("Export failed:", err);
-            showAlert("Export failed: " + (err.response?.data?.message || err.message || "Unknown error"), "Export Error", "danger");
-        } finally {
-            setExporting(false);
         }
     };
 
@@ -221,14 +192,19 @@ export default function Analytics() {
             <AnalyticsHeader
                 isPersonnel={isPersonnel}
                 assignedCenter={assignedCenter}
-                exportDropdown={exportDropdown}
-                setExportDropdown={setExportDropdown}
-                exporting={exporting}
                 loading={loading}
-                refreshing={refreshing}
-                handleExport={handleExport}
-                exportRef={exportRef}
-                handleRefresh={handleRefresh}
+                onOpenBdrrmcModal={() => setBdrrmcModalOpen(true)}
+            />
+
+            <BdrrmcReportModal
+                isOpen={bdrrmcModalOpen}
+                onClose={() => setBdrrmcModalOpen(false)}
+                defaultEventId={selectedEventId}
+                defaultCenterId={selectedCenterId}
+                isPersonnel={isPersonnel}
+                assignedCenter={assignedCenter}
+                onSuccess={(msg) => showAlert(msg, "Report Generated", "success")}
+                onError={(msg) => showAlert(msg, "Report Failed", "danger")}
             />
 
             {/* ── FILTER COMMAND BAR ── */}

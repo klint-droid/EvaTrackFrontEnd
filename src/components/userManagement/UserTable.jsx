@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React from "react";
 import { Phone, AlertCircle, MapPin, Archive } from "lucide-react";
 import {
   Table,
@@ -64,40 +64,14 @@ export default function UserTable({
     if (Number.isNaN(d.getTime())) return "Archived";
     return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   };
-  const [columnFilters, setColumnFilters] = useState({
-    name: "",
-    contact: "",
-    role: "",
-    center: "",
-  });
-
-  const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
-      const fullName = `${u.first_name || ""} ${u.last_name || ""} ${u.name || ""}`.toLowerCase();
-      const phone = String(u.contact_number || "").toLowerCase();
-      const role = String(u.role || "").toLowerCase();
-      const centerId = String(u.assigned_center_id || "");
-
-      if (columnFilters.name && !fullName.includes(columnFilters.name.toLowerCase())) return false;
-      if (columnFilters.contact && !phone.includes(columnFilters.contact.toLowerCase())) return false;
-      if (columnFilters.role && role !== columnFilters.role.toLowerCase()) return false;
-      if (columnFilters.center) {
-        if (columnFilters.center === "unassigned" && u.assigned_center_id) return false;
-        if (columnFilters.center !== "unassigned" && centerId !== columnFilters.center) return false;
-      }
-
-      return true;
-    });
-  }, [users, columnFilters]);
-
-  const allSelected = filteredUsers.length > 0 && selectedUsers.length === filteredUsers.length;
+  const allSelected = users.length > 0 && selectedUsers.length === users.length;
   const someSelected = selectedUsers.length > 0 && !allSelected;
 
   const toggleSelectAll = () => {
     if (allSelected) {
       setSelectedUsers([]);
     } else {
-      setSelectedUsers(filteredUsers.map((u) => u.user_id));
+      setSelectedUsers(users.map((u) => u.user_id));
     }
   };
 
@@ -113,75 +87,41 @@ export default function UserTable({
       <div className="hidden md:block">
         <Table>
           <TableHeader>
-            <tr className="border-b border-gray-100 dark:border-slate-800">
-              <TableHead className="w-12">
-                <Checkbox
-                  checked={allSelected}
-                  indeterminate={someSelected}
-                  onChange={toggleSelectAll}
-                  ariaLabel="Select all users"
-                />
+            <tr>
+              <TableHead className="w-11 text-center">
+                <div className="flex items-center justify-center">
+                  <Checkbox
+                    checked={allSelected}
+                    indeterminate={someSelected}
+                    onChange={toggleSelectAll}
+                    ariaLabel="Select all users"
+                  />
+                </div>
               </TableHead>
-              <TableHead
-                filterable
-                filterValue={columnFilters.name}
-                onFilterChange={(val) => setColumnFilters((prev) => ({ ...prev, name: val }))}
-              >
-                Name
-              </TableHead>
-              <TableHead
-                filterable
-                filterValue={columnFilters.contact}
-                onFilterChange={(val) => setColumnFilters((prev) => ({ ...prev, contact: val }))}
-              >
-                Contact
-              </TableHead>
-              <TableHead
-                filterable
-                filterValue={columnFilters.role}
-                onFilterChange={(val) => setColumnFilters((prev) => ({ ...prev, role: val }))}
-                filterOptions={[
-                  { value: "evac_admin", label: "Admin" },
-                  { value: "super_admin", label: "Super Admin" },
-                  { value: "evac_personnel", label: "Evac Personnel" },
-                ]}
-              >
-                Role
-              </TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead>Contact</TableHead>
+              <TableHead>Role</TableHead>
               {isArchivedTab ? (
                 <TableHead>Archived Date</TableHead>
               ) : (
-                <TableHead
-                  filterable
-                  filterValue={columnFilters.center}
-                  onFilterChange={(val) => setColumnFilters((prev) => ({ ...prev, center: val }))}
-                  filterOptions={[
-                    { value: "unassigned", label: "Unassigned" },
-                    ...centers.map((c) => ({
-                      value: String(c.evacuation_center_id),
-                      label: c.name,
-                    })),
-                  ]}
-                >
-                  Station Assignment
-                </TableHead>
+                <TableHead>Station Assignment</TableHead>
               )}
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="w-16 text-right">Actions</TableHead>
             </tr>
           </TableHeader>
           <tbody>
             {loading ? (
               [...Array(5)].map((_, i) => <UserRowSkeleton key={i} />)
-            ) : filteredUsers.length === 0 ? (
+            ) : users.length === 0 ? (
               <TableRow>
                 <TableCell colSpan="6" className="px-6 py-16 text-center">
-                  <AlertCircle className="mx-auto text-slate-300 mb-2" size={28} />
+                  <AlertCircle className="mx-auto text-slate-300 dark:text-slate-600 mb-2" size={28} />
                   <p className="text-sm font-medium text-slate-600 dark:text-slate-300">No personnel found</p>
-                  <p className="text-xs text-slate-400 mt-1">Try adjusting your filters or column search terms.</p>
+                  <p className="text-xs text-slate-400 mt-1">No personnel records match this view.</p>
                 </TableCell>
               </TableRow>
             ) : (
-              filteredUsers.map((user) => {
+              users.map((user) => {
                 const isChecked = selectedUsers.includes(user.user_id);
                 const isViewing = viewingUser?.user_id === user.user_id;
                 return (
@@ -189,16 +129,16 @@ export default function UserTable({
                     key={user.user_id}
                     isSelected={isChecked || isViewing}
                     onClick={onView ? () => onView(user) : undefined}
-                    className={`cursor-pointer transition-colors ${
-                      isViewing ? "bg-blue-50/50 dark:bg-blue-950/30" : ""
-                    }`}
+                    className="cursor-pointer"
                   >
-                    <TableCell>
-                      <Checkbox
-                        checked={isChecked}
-                        onChange={() => toggleSelectUser(user.user_id)}
-                        ariaLabel={`Select user ${user.user_id}`}
-                      />
+                    <TableCell className="w-11 text-center" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-center">
+                        <Checkbox
+                          checked={isChecked}
+                          onChange={() => toggleSelectUser(user.user_id)}
+                          ariaLabel={`Select user ${user.user_id}`}
+                        />
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2.5">
@@ -310,15 +250,15 @@ export default function UserTable({
               </div>
             ))}
           </div>
-        ) : filteredUsers.length === 0 ? (
+        ) : users.length === 0 ? (
           <div className="p-10 text-center">
             <AlertCircle className="mx-auto text-slate-300 mb-2" size={28} />
             <p className="text-sm font-medium text-slate-600 dark:text-slate-300">No personnel found</p>
-            <p className="text-xs text-slate-400 mt-1">Try adjusting your filters or search terms.</p>
+            <p className="text-xs text-slate-400 mt-1">No personnel records match this view.</p>
           </div>
         ) : (
           <div className="p-3 sm:p-4 space-y-3">
-            {filteredUsers.map((user) => (
+            {users.map((user) => (
               <div
                 key={user.user_id}
                 className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 transition-all space-y-3 cursor-pointer hover:shadow-md hover:border-slate-200 dark:hover:border-slate-700"

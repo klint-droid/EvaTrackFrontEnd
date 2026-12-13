@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCenter } from '../api/evacuation/getCenter';
 import { getEvents } from '../api/events/getEvents';
-import { can, isPersonnel } from '../utils/roles';
+import { can, isPersonnel, isSuperAdmin } from '../utils/roles';
 import { useCenterUnits } from './evacuation/useCenterUnits';
 import { useCenterHouseholds } from './evacuation/useCenterHouseholds';
 
@@ -81,9 +81,9 @@ export function useEvacuationDetail() {
   });
 
   // Permissions via Capability Matrix (OCP)
-  // Household admissions and room allocations are on-site operations reserved for personnel
-  const canManage = can('allocations:manage') && isPersonnel();
-  const canAdmit = can('evacuees:admit') && isPersonnel();
+  // Super Admin has full access; household admissions and room allocations are otherwise reserved for personnel
+  const canManage = can('allocations:manage') && (isPersonnel() || isSuperAdmin());
+  const canAdmit = can('evacuees:admit') && (isPersonnel() || isSuperAdmin());
   const canEditUnits = can('units:manage');
   const canDeleteRecord = can('centers:manage') || isPersonnel();
 

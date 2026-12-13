@@ -31,7 +31,7 @@ const DashboardServicesGrid = ({
             path: "/household-verification",
             icon: QrCode,
             gradient: "from-emerald-500 to-teal-600 shadow-emerald-500/25",
-            roles: ["evac_personnel"],
+            roles: ["super_admin", "evac_personnel"],
             badge: "Scan QR",
             badgeColor: "bg-emerald-500 text-white"
         },
@@ -42,7 +42,7 @@ const DashboardServicesGrid = ({
             path: "/evacuation-centers",
             icon: Building2,
             gradient: "from-blue-500 to-indigo-600 shadow-blue-500/25",
-            roles: ["evac_admin", "evac_personnel"],
+            roles: ["super_admin", "evac_admin", "evac_personnel"],
             badge: null
         },
         {
@@ -52,7 +52,7 @@ const DashboardServicesGrid = ({
             path: "/resource-requests",
             icon: Truck,
             gradient: "from-cyan-500 to-blue-600 shadow-cyan-500/25",
-            roles: ["evac_admin", "evac_personnel"],
+            roles: ["super_admin", "evac_admin", "evac_personnel"],
             badge: pendingRequests > 0 ? `${pendingRequests}` : null,
             badgeColor: "bg-amber-500 text-white"
         },
@@ -63,7 +63,7 @@ const DashboardServicesGrid = ({
             path: "/center-issue-reports",
             icon: ClipboardList,
             gradient: "from-amber-500 to-orange-600 shadow-amber-500/25",
-            roles: ["evac_admin", "evac_personnel"],
+            roles: ["super_admin", "evac_admin", "evac_personnel"],
             badge: openIssues > 0 ? `${openIssues}` : null,
             badgeColor: "bg-rose-500 text-white"
         },
@@ -74,7 +74,7 @@ const DashboardServicesGrid = ({
             path: "/evacuation-alerts",
             icon: Megaphone,
             gradient: "from-fuchsia-500 to-pink-600 shadow-fuchsia-500/25",
-            roles: ["evac_admin", "evac_personnel"],
+            roles: ["super_admin", "evac_admin", "evac_personnel"],
             badge: null
         },
         {
@@ -84,7 +84,7 @@ const DashboardServicesGrid = ({
             path: "/households",
             icon: Users,
             gradient: "from-indigo-500 to-violet-600 shadow-indigo-500/25",
-            roles: ["evac_admin", "evac_personnel"],
+            roles: ["super_admin", "evac_admin", "evac_personnel"],
             badge: null
         },
         {
@@ -94,7 +94,7 @@ const DashboardServicesGrid = ({
             path: "/analytics",
             icon: BarChart3,
             gradient: "from-teal-500 to-emerald-600 shadow-teal-500/25",
-            roles: ["evac_admin", "evac_personnel"],
+            roles: ["super_admin", "evac_admin", "evac_personnel"],
             badge: null
         },
         {

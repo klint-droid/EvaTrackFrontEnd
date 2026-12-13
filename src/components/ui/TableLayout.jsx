@@ -1,5 +1,6 @@
 import React from "react";
-import { Trash2, SlidersHorizontal, Download, Plus } from "lucide-react";
+import { Download, Plus, RefreshCw } from "lucide-react";
+import { BulkActionBar } from "./BulkActionBar";
 
 export const TableLayout = ({
   title,
@@ -12,11 +13,20 @@ export const TableLayout = ({
   children,
   pagination,
   selectedCount = 0,
+  totalSelectableCount,
+  onSelectAll,
+  onClearSelection,
   onDeleteSelected,
-  onFilterClick,
+  deleteSelectedLabel = "Delete",
+  bulkActions = [],
   onExport,
   onAdd,
-  addLabel = "Add new CTA",
+  addLabel = "Create",
+  fixedHeight = true,
+  heightClass = "",
+  footerSummary,
+  onRefresh,
+  isRefreshing = false,
   className = "",
 }) => {
   const desc = subtitle || description;
@@ -25,83 +35,59 @@ export const TableLayout = ({
     badgeText ||
     desc ||
     actions ||
-    onDeleteSelected ||
-    onFilterClick ||
     onExport ||
     onAdd;
 
-  return (
-    <div className={`space-y-4 ${className}`}>
-      {/* Optional Stats Cards Section outside main table container */}
-      {stats && (
-        <div>
-          {stats}
-        </div>
-      )}
+  const resolvedHeightClass = fixedHeight
+    ? heightClass ||
+      (stats
+        ? "h-[calc(100vh-14.5rem)] min-h-[360px]"
+        : "h-[calc(100vh-9.5rem)] min-h-[400px]")
+    : "";
 
-      {/* Main Table Card Container */}
-      <div className="mx-auto w-full overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 transition-colors">
-        {/* Header Section strictly aligned to top matching design spec */}
+  const showFallbackFooter = !pagination && (footerSummary || onRefresh);
+
+  return (
+    <div className={`space-y-3.5 ${className}`}>
+      {/* Optional Stats Cards Section outside main table frame */}
+      {stats && <div>{stats}</div>}
+
+      {/* Main Jira-Style Fixed-Height Table Container */}
+      <div
+        className={`mx-auto w-full rounded-lg border border-slate-200 dark:border-[#2C333A] bg-white dark:bg-[#1D2125] shadow-xs flex flex-col overflow-hidden relative transition-colors ${resolvedHeightClass}`}
+      >
+        {/* Pinned Header Section */}
         {showHeader && (
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-gray-100 dark:border-slate-800 px-6 py-3.5">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2.5">
+          <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-200 dark:border-[#2C333A] bg-white dark:bg-[#1D2125] px-4 sm:px-5 py-3">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-2">
                 {title && (
-                  <h1 className="text-lg font-bold tracking-tight text-gray-900 dark:text-slate-100 leading-tight">
+                  <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-[#DEE4EA] leading-tight truncate">
                     {title}
                   </h1>
                 )}
                 {badgeText && (
-                  <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
+                  <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-600 dark:bg-[#1C2B41] dark:text-[#579DFF] shrink-0">
                     {badgeText}
                   </span>
                 )}
               </div>
               {desc && (
-                <p className="text-xs sm:text-sm font-normal text-gray-500 dark:text-slate-400 leading-tight">
+                <p className="text-xs text-slate-500 dark:text-[#8C9BAB] leading-tight truncate">
                   {desc}
                 </p>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0 sm:mt-0.5">
-              {selectedCount > 0 && onDeleteSelected && (
-                <button
-                  type="button"
-                  onClick={onDeleteSelected}
-                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors"
-                >
-                  <Trash2 size={15} />
-                  Delete
-                  <span className="ml-0.5 rounded-full bg-gray-100 dark:bg-slate-800 px-1.5 text-[11px] text-gray-600 dark:text-slate-300">
-                    {selectedCount}
-                  </span>
-                </button>
-              )}
-
-              {onFilterClick && (
-                <button
-                  type="button"
-                  onClick={onFilterClick}
-                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors"
-                >
-                  <SlidersHorizontal size={15} />
-                  Filters
-                </button>
-              )}
-
-              {((selectedCount > 0 && onDeleteSelected) || onFilterClick) && (onExport || onAdd) && (
-                <span className="mx-1 h-5 w-px bg-gray-200 dark:bg-slate-800" />
-              )}
-
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {onExport && (
                 <button
                   type="button"
                   onClick={onExport}
-                  className="flex items-center gap-1.5 rounded-lg border border-gray-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded border border-slate-200 dark:border-[#38414A] bg-white dark:bg-[#22272B] px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-[#B6C2CF] hover:bg-slate-50 dark:hover:bg-[#2C333A] transition-colors cursor-pointer"
                 >
-                  <Download size={15} />
-                  Export
+                  <Download size={14} />
+                  <span>Export</span>
                 </button>
               )}
 
@@ -109,10 +95,10 @@ export const TableLayout = ({
                 <button
                   type="button"
                   onClick={onAdd}
-                  className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-blue-700 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
                 >
-                  <Plus size={15} />
-                  {addLabel}
+                  <Plus size={14} />
+                  <span>{addLabel}</span>
                 </button>
               )}
 
@@ -121,18 +107,75 @@ export const TableLayout = ({
           </div>
         )}
 
-        {/* Optional Tabs Section */}
+        {/* Pinned Tabs Section */}
         {tabs && (
-          <div className="border-b border-gray-100 dark:border-slate-800 px-4">
+          <div className="shrink-0 border-b border-slate-200 dark:border-[#2C333A] bg-white dark:bg-[#1D2125] px-4">
             {tabs}
           </div>
         )}
 
-        {/* Table Content */}
-        <div className="flex-1 overflow-x-auto">{children}</div>
+        {/* Internally Scrollable Table Viewport (only table contents scroll) */}
+        <div
+          className={
+            fixedHeight
+              ? "flex-1 min-h-0 overflow-auto jira-table-scroll"
+              : "flex-1 overflow-x-auto jira-table-scroll"
+          }
+        >
+          {children}
+        </div>
 
-        {/* Pagination Footer */}
-        {pagination && pagination}
+        {/* Jira-Style Floating Bulk Selection Pill Bar */}
+        {selectedCount > 0 && (
+          <BulkActionBar
+            selectedCount={selectedCount}
+            totalCount={totalSelectableCount}
+            onSelectAll={onSelectAll}
+            onClear={onClearSelection}
+            onDelete={onDeleteSelected}
+            deleteLabel={deleteSelectedLabel}
+            actions={bulkActions}
+          />
+        )}
+
+        {/* Pinned Footer / Pagination Bar */}
+        {pagination ? (
+          pagination
+        ) : showFallbackFooter ? (
+          <div className="shrink-0 grid grid-cols-3 items-center gap-2 border-t border-slate-200 dark:border-[#2C333A] bg-slate-50/95 dark:bg-[#1D2125] px-4 py-2 text-xs">
+            <div className="flex items-center justify-start">
+              {onAdd && (
+                <button
+                  type="button"
+                  onClick={onAdd}
+                  className="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-[#9FADBC] dark:hover:bg-[#2C333A] dark:hover:text-[#DEE4EA] transition-colors cursor-pointer"
+                >
+                  <Plus size={14} />
+                  <span>{addLabel}</span>
+                </button>
+              )}
+            </div>
+            <div className="flex items-center justify-center gap-2">
+              {footerSummary && (
+                <span className="text-xs font-medium text-slate-500 dark:text-[#9FADBC] tabular-nums">
+                  {footerSummary}
+                </span>
+              )}
+              {onRefresh && (
+                <button
+                  type="button"
+                  onClick={onRefresh}
+                  title="Refresh list"
+                  aria-label="Refresh list"
+                  className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 dark:text-[#8C9BAB] dark:hover:text-[#DEE4EA] dark:hover:bg-[#2C333A] transition-colors cursor-pointer"
+                >
+                  <RefreshCw size={13} className={isRefreshing ? "animate-spin" : ""} />
+                </button>
+              )}
+            </div>
+            <div />
+          </div>
+        ) : null}
       </div>
     </div>
   );

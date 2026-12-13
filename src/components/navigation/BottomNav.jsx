@@ -50,8 +50,11 @@ const BottomNav = () => {
 
     if (currentRole === "super_admin") {
         bottomTabs = [
+            { id: "home", label: "Home", path: "/dashboard", icon: Home },
+            { id: "centers", label: "Centers", path: "/evacuation-centers", icon: Building2 },
+            { id: "verify", label: "Verify", path: "/household-verification", icon: QrCode, isHero: true },
             { id: "users", label: "Users", path: "/user-management", icon: UserCog },
-            { id: "profile", label: "Profile", path: "/profile", icon: UserCircle },
+            { id: "more", label: "Services", isMore: true, icon: LayoutGrid },
         ];
     } else if (currentRole === "evac_personnel") {
         bottomTabs = [
@@ -77,24 +80,24 @@ const BottomNav = () => {
         {
             title: "Operations & Facilities",
             items: [
-                { label: "Dashboard", desc: "Real-time overview & metrics", path: "/dashboard", icon: Home, color: "bg-blue-600", roles: ["evac_admin", "evac_personnel"] },
-                { label: "Evacuation Centers", desc: "Shelter directory & capacity", path: "/evacuation-centers", icon: Building2, color: "bg-emerald-600", roles: ["evac_admin", "evac_personnel"] },
+                { label: "Dashboard", desc: "Real-time overview & metrics", path: "/dashboard", icon: Home, color: "bg-blue-600", roles: ["super_admin", "evac_admin", "evac_personnel"] },
+                { label: "Evacuation Centers", desc: "Shelter directory & capacity", path: "/evacuation-centers", icon: Building2, color: "bg-emerald-600", roles: ["super_admin", "evac_admin", "evac_personnel"] },
             ]
         },
         {
             title: "Evacuees & Field Ops",
             items: [
-                { label: "Household Verification", desc: "Admit & scan evacuee QR codes", path: "/household-verification", icon: Users, color: "bg-amber-600", roles: ["evac_personnel"], badge: "Field Scan" },
-                { label: "Master Households", desc: "Registry of evacuee families", path: "/households", icon: Home, color: "bg-indigo-600", roles: ["evac_admin", "evac_personnel"] },
-                { label: "Resource Requests", desc: "Relief supplies & aid tracking", path: "/resource-requests", icon: Truck, color: "bg-cyan-600", roles: ["evac_admin", "evac_personnel"] },
-                { label: "Issue Reports", desc: "Shelter issues & incident tickets", path: "/center-issue-reports", icon: ClipboardList, color: "bg-orange-600", roles: ["evac_admin", "evac_personnel"] },
+                { label: "Household Verification", desc: "Admit & scan evacuee QR codes", path: "/household-verification", icon: Users, color: "bg-amber-600", roles: ["super_admin", "evac_personnel"], badge: "Field Scan" },
+                { label: "Master Households", desc: "Registry of evacuee families", path: "/households", icon: Home, color: "bg-indigo-600", roles: ["super_admin", "evac_admin", "evac_personnel"] },
+                { label: "Resource Requests", desc: "Relief supplies & aid tracking", path: "/resource-requests", icon: Truck, color: "bg-cyan-600", roles: ["super_admin", "evac_admin", "evac_personnel"] },
+                { label: "Issue Reports", desc: "Shelter issues & incident tickets", path: "/center-issue-reports", icon: ClipboardList, color: "bg-orange-600", roles: ["super_admin", "evac_admin", "evac_personnel"] },
             ]
         },
         {
             title: "Communications & Intelligence",
             items: [
-                { label: "SMS & Push Broadcast", desc: "Send emergency alerts to citizens", path: "/evacuation-alerts", icon: Megaphone, color: "bg-fuchsia-600", roles: ["evac_admin"] },
-                { label: "Reports & Analytics", desc: "Charts, demographics & logs", path: "/analytics", icon: BarChart3, color: "bg-teal-600", roles: ["evac_admin", "evac_personnel"] },
+                { label: "SMS & Push Broadcast", desc: "Send emergency alerts to citizens", path: "/evacuation-alerts", icon: Megaphone, color: "bg-fuchsia-600", roles: ["super_admin", "evac_admin"] },
+                { label: "Reports & Analytics", desc: "Charts, demographics & logs", path: "/analytics", icon: BarChart3, color: "bg-teal-600", roles: ["super_admin", "evac_admin", "evac_personnel"] },
                 { label: "User Management", desc: "Personnel & account control", path: "/user-management", icon: UserCog, color: "bg-violet-600", roles: ["evac_admin", "super_admin"] },
                 { label: "My Profile", desc: "Security, theme & settings", path: "/profile", icon: UserCircle, color: "bg-slate-700", roles: ["evac_admin", "evac_personnel", "super_admin"] },
             ]

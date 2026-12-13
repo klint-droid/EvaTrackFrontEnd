@@ -57,6 +57,8 @@ const CAPABILITY_MATRIX: Record<UserRole, PermissionAction[]> = {
     'units:create',
     'units:edit',
     'units:delete',
+    'allocations:manage',
+    'evacuees:admit',
     'issues:create',
     'issues:update_status',
     'requests:create',
@@ -132,6 +134,7 @@ export const getUser = (): UserProfile | null => {
 export const can = (action: PermissionAction, user?: UserProfile | null): boolean => {
   const targetUser = user !== undefined ? user : getUser();
   if (!targetUser || !targetUser.role) return false;
+  if (targetUser.role === 'super_admin') return true;
   const allowed = CAPABILITY_MATRIX[targetUser.role] || [];
   return allowed.includes(action);
 };

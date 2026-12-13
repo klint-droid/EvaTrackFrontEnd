@@ -70,26 +70,26 @@ function App() {
                 {/* All authenticated users */}
                 <Route path="/profile" element={<Profile />} />
 
-                {/* Operational routes — Evac Admin + Evac Personnel only (NOT Super Admin) */}
-                <Route path="/dashboard" element={<ProtectedRoute allowedRoles={["evac_admin", "evac_personnel"]}><Dashboard /></ProtectedRoute>} />
-                <Route path="/evacuation-alerts" element={<ProtectedRoute allowedRoles={["evac_admin"]}><EvacuationAlerts /></ProtectedRoute>} />
-                <Route path="/household-verification" element={<ProtectedRoute allowedRoles={["evac_personnel"]}><VerifyHousehold /></ProtectedRoute>} />
+                {/* Operational routes — Super Admin has full access across all modules */}
+                <Route path="/dashboard" element={<ProtectedRoute allowedRoles={["super_admin", "evac_admin", "evac_personnel"]}><Dashboard /></ProtectedRoute>} />
+                <Route path="/evacuation-alerts" element={<ProtectedRoute allowedRoles={["super_admin", "evac_admin"]}><EvacuationAlerts /></ProtectedRoute>} />
+                <Route path="/household-verification" element={<ProtectedRoute allowedRoles={["super_admin", "evac_personnel"]}><VerifyHousehold /></ProtectedRoute>} />
                 <Route path="/events" element={<Navigate to="/dashboard" replace />} />
 
                 <Route path="/evacuation-centers">
-                  <Route index element={<ProtectedRoute allowedRoles={["evac_admin", "evac_personnel"]}><EvacuationList /></ProtectedRoute>} />
-                  <Route path=":id" element={<ProtectedRoute allowedRoles={["evac_admin", "evac_personnel"]}><EvacuationDetail /></ProtectedRoute>} />
+                  <Route index element={<ProtectedRoute allowedRoles={["super_admin", "evac_admin", "evac_personnel"]}><EvacuationList /></ProtectedRoute>} />
+                  <Route path=":id" element={<ProtectedRoute allowedRoles={["super_admin", "evac_admin", "evac_personnel"]}><EvacuationDetail /></ProtectedRoute>} />
                 </Route>
 
                 <Route path="/households">
-                  <Route index element={<ProtectedRoute allowedRoles={["evac_admin", "evac_personnel"]}><HouseholdManagement /></ProtectedRoute>} />
-                  <Route path=":id" element={<ProtectedRoute allowedRoles={["evac_admin", "evac_personnel"]}><HouseholdDetail /></ProtectedRoute>} />
+                  <Route index element={<ProtectedRoute allowedRoles={["super_admin", "evac_admin", "evac_personnel"]}><HouseholdManagement /></ProtectedRoute>} />
+                  <Route path=":id" element={<ProtectedRoute allowedRoles={["super_admin", "evac_admin", "evac_personnel"]}><HouseholdDetail /></ProtectedRoute>} />
                 </Route>
 
-                <Route path="/resource-requests" element={<ProtectedRoute allowedRoles={["evac_admin", "evac_personnel"]}><ResourceRequests /></ProtectedRoute>} />
-                <Route path="/center-issue-reports" element={<ProtectedRoute allowedRoles={["evac_admin", "evac_personnel"]}><CenterIssueReports /></ProtectedRoute>} />
+                <Route path="/resource-requests" element={<ProtectedRoute allowedRoles={["super_admin", "evac_admin", "evac_personnel"]}><ResourceRequests /></ProtectedRoute>} />
+                <Route path="/center-issue-reports" element={<ProtectedRoute allowedRoles={["super_admin", "evac_admin", "evac_personnel"]}><CenterIssueReports /></ProtectedRoute>} />
 
-                <Route path="/analytics" element={<ProtectedRoute allowedRoles={["evac_admin", "evac_personnel"]}><Analytics /></ProtectedRoute>} />
+                <Route path="/analytics" element={<ProtectedRoute allowedRoles={["super_admin", "evac_admin", "evac_personnel"]}><Analytics /></ProtectedRoute>} />
               </Route>
 
               {/* GLOBAL CATCH-ALL (404 Not Found) */}

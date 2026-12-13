@@ -34,6 +34,7 @@ const Sidebar = ({ isOpen, onClose, isCollapsed: externalIsCollapsed }) => {
     const currentRole = normalizeRole(user?.role, user?.role_id);
 
     const isAllowedRole = (itemRoles) => {
+        if (currentRole === "super_admin") return true;
         if (!itemRoles || itemRoles.length === 0) return true;
         return itemRoles.includes(currentRole);
     };
@@ -50,17 +51,17 @@ const Sidebar = ({ isOpen, onClose, isCollapsed: externalIsCollapsed }) => {
     };
 
     const navPrimary = [
-        { icon: Home, label: "For you", path: "/dashboard", roles: ["evac_personnel", "evac_admin"] },
+        { icon: Home, label: "For you", path: "/dashboard", roles: ["super_admin", "evac_personnel", "evac_admin"] },
     ];
 
     const navWorkspaces = [
-        { icon: Building2, label: "Evacuation Centers", path: "/evacuation-centers", roles: ["evac_personnel", "evac_admin"] },
-        { icon: Megaphone, label: "SMS & Push", path: "/evacuation-alerts", roles: ["evac_admin"] },
-        { icon: ClipboardList, label: "Center Issues", path: "/center-issue-reports", roles: ["evac_admin", "evac_personnel"] },
-        { icon: Truck, label: "Resource Requests", path: "/resource-requests", roles: ["evac_personnel", "evac_admin"] },
-        { icon: Users, label: "Household Verification", path: "/household-verification", roles: ["evac_personnel"] },
-        { icon: Home, label: "Households", path: "/households", roles: ["evac_admin", "evac_personnel"] },
-        { icon: BarChart3, label: "Reports & Analytics", path: "/analytics", roles: ["evac_personnel", "evac_admin"] },
+        { icon: Building2, label: "Evacuation Centers", path: "/evacuation-centers", roles: ["super_admin", "evac_personnel", "evac_admin"] },
+        { icon: Megaphone, label: "SMS & Push", path: "/evacuation-alerts", roles: ["super_admin", "evac_admin"] },
+        { icon: ClipboardList, label: "Center Issues", path: "/center-issue-reports", roles: ["super_admin", "evac_admin", "evac_personnel"] },
+        { icon: Truck, label: "Resource Requests", path: "/resource-requests", roles: ["super_admin", "evac_personnel", "evac_admin"] },
+        { icon: Users, label: "Household Verification", path: "/household-verification", roles: ["super_admin", "evac_personnel"] },
+        { icon: Home, label: "Households", path: "/households", roles: ["super_admin", "evac_admin", "evac_personnel"] },
+        { icon: BarChart3, label: "Reports & Analytics", path: "/analytics", roles: ["super_admin", "evac_personnel", "evac_admin"] },
         { icon: UserCog, label: "User Management", path: "/user-management", roles: ["evac_admin", "super_admin"] },
         { icon: UserCircle, label: "My Profile", path: "/profile", roles: ["evac_personnel", "evac_admin", "super_admin"] },
     ];

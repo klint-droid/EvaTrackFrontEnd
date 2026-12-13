@@ -56,7 +56,8 @@ export const useHouseholdDetail = () => {
         staleTime: 1000 * 60 * 5,
     });
 
-    const isAdminUser: boolean = user?.role === 'evac_admin';
+    const isSuperAdminUser: boolean = user?.role === 'super_admin';
+    const isAdminUser: boolean = user?.role === 'evac_admin' || isSuperAdminUser;
     const isPersonnelUser: boolean = user?.role === 'evac_personnel';
     const assignedCenterId = user?.assigned_center?.id || user?.assigned_center_id;
 
@@ -129,11 +130,17 @@ export const useHouseholdDetail = () => {
             }
         },
         onSuccess: () => {
+            const wasEditing = Boolean(editingMember);
             queryClient.invalidateQueries({ queryKey: ['households', id] });
             if (evacuationIdFromUrl) {
                 queryClient.invalidateQueries({ queryKey: ['evacuationRecord', evacuationIdFromUrl] });
             }
             setMemberModal(false);
+            showAlert(
+                wasEditing ? 'Member details updated successfully.' : 'Household member added successfully.',
+                wasEditing ? 'Member Updated' : 'Member Added',
+                'success'
+            );
         },
         onError: (err: any) => {
             console.error(err);
@@ -155,6 +162,7 @@ export const useHouseholdDetail = () => {
             if (evacuationIdFromUrl) {
                 queryClient.invalidateQueries({ queryKey: ['evacuationRecord', evacuationIdFromUrl] });
             }
+            showAlert('Household member removed successfully.', 'Member Removed', 'success');
         },
         onError: (err: any) => {
             showAlert(err.response?.data?.message || 'Failed to remove member.', 'Error', 'danger');
@@ -193,6 +201,7 @@ export const useHouseholdDetail = () => {
             if (evacuationIdFromUrl) {
                 queryClient.invalidateQueries({ queryKey: ['evacuationRecord', evacuationIdFromUrl] });
             }
+            showAlert('Member evacuation status updated.', 'Status Updated', 'success');
         },
         onError: (err: any) => {
             showAlert(err.response?.data?.message || 'Failed to update member evacuation status.', 'Error', 'danger');
@@ -346,7 +355,7 @@ export const useHouseholdDetail = () => {
         memberSearch, setMemberSearch,
         checkInModal, setCheckInModal,
         
-        isAdminUser, isPersonnelUser,
+        isAdminUser, isPersonnelUser, isSuperAdminUser,
         povCenterId, canEdit, canDelete, isEvacuationContext,
         
         openAdd, openEdit, handleSave, handleDelete, handleMemberStatusChange, handleBack,

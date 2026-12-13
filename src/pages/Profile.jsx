@@ -10,6 +10,8 @@ import { getUser } from "../api/auth/getUser";
 import { updateProfile } from "../api/auth/updateProfile";
 import { updatePassword } from "../api/auth/updatePassword";
 import { useUserStore } from "../store/useUserStore";
+import { normalizeRole } from "../utils/roles";
+import { useAlert } from "../context/AlertContext";
 import {
     validateRequiredText,
     validateOptionalEmail,
@@ -25,12 +27,18 @@ const CACHE_DURATION = 30000; // 30 seconds cache expiration
 export default function Profile() {
     const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
+    const { showAlert } = useAlert();
+    const storeUser = useUserStore((state) => state.user);
+    const matchingCache =
+        profileCache && (!storeUser?.user_id || profileCache.user_id === storeUser.user_id)
+            ? profileCache
+            : null;
     
     // Tab state matching Image 2: "overview", "goals", "projects", "security"
     const initialTab = searchParams.get("tab") || "overview";
     const [activeTab, setActiveTab] = useState(initialTab);
     
-    const [loading, setLoading] = useState(!profileCache);
+    const [loading, setLoading] = useState(!matchingCache);
     // Dedicated independent submission & feedback states for Profile vs Password actions
     const [savingProfile, setSavingProfile] = useState(false);
     const [updatingPassword, setUpdatingPassword] = useState(false);
@@ -41,7 +49,7 @@ export default function Profile() {
     const [passwordTouched, setPasswordTouched] = useState({});
 
     // Profile details state
-    const [profileData, setProfileData] = useState(profileCache || {
+    const [profileData, setProfileData] = useState(matchingCache || {
         user_id: "",
         first_name: "",
         last_name: "",
@@ -70,11 +78,13 @@ export default function Profile() {
 
     const showMessage = (text, type = "success") => {
         setMessage({ text, type });
+        showAlert(text, type === "error" ? "Profile Error" : "Profile", type === "error" ? "danger" : type);
         setTimeout(() => setMessage(null), 4000);
     };
 
     const showProfileFeedback = (text, type = "success") => {
         setProfileFeedback({ text, type });
+        showAlert(text, type === "error" ? "Profile Update Failed" : "Profile Saved", type === "error" ? "danger" : type);
         if (type === "success") {
             setTimeout(() => setProfileFeedback(null), 4000);
         }
@@ -82,6 +92,7 @@ export default function Profile() {
 
     const showPasswordFeedback = (text, type = "success") => {
         setPasswordFeedback({ text, type });
+        showAlert(text, type === "error" ? "Password Update Failed" : "Password Updated", type === "error" ? "danger" : type);
         if (type === "success") {
             setTimeout(() => setPasswordFeedback(null), 4000);
         }
@@ -129,21 +140,33 @@ export default function Profile() {
     const isPasswordValid = !hasErrors(passwordErrors);
 
     const fetchUserProfile = async (forceLoading = false) => {
-        if (!profileCache || forceLoading) {
+        if (!matchingCache || forceLoading) {
             setLoading(true);
         }
         try {
             const res = await getUser();
-            const rawUser = res.data || res;
-            
+            const rawUser = res?.data?.data || res?.data || res;
+            const normalizedRole = normalizeRole(
+                rawUser.role?.role_key || rawUser.role,
+                rawUser.role_id || rawUser.role?.role_id
+            );
+            const resolvedRoleLabel =
+                rawUser.role?.role_name ||
+                rawUser.role_label ||
+                (normalizedRole === "super_admin"
+                    ? "Super Admin"
+                    : normalizedRole === "evac_admin"
+                        ? "Evacuation Admin"
+                        : "Evacuation Personnel");
+
             const nextData = {
                 user_id: rawUser.user_id || "",
                 first_name: rawUser.first_name || "",
                 last_name: rawUser.last_name || "",
                 email: rawUser.email || "",
                 contact_number: rawUser.contact_number || "",
-                role: rawUser.role?.role_key || rawUser.role || "",
-                role_label: rawUser.role?.role_name || "Evacuation Personnel",
+                role: normalizedRole,
+                role_label: resolvedRoleLabel,
                 assigned_center: rawUser.assigned_center || rawUser.assignedCenter || null,
                 profile_photo_url: rawUser.profile_photo_url || null,
                 cover_photo_url: rawUser.cover_photo_url || localStorage.getItem("profile_cover_photo") || null
@@ -160,9 +183,9 @@ export default function Profile() {
     };
 
     useEffect(() => {
-        // Always refresh user profile on mount so assigned center occupancy is up-to-date
-        fetchUserProfile(!profileCache);
-    }, []);
+        // Always refresh user profile on mount or account switch so role & assigned center are up-to-date
+        fetchUserProfile(!matchingCache);
+    }, [storeUser?.user_id]);
 
     useEffect(() => {
         const tab = searchParams.get("tab");

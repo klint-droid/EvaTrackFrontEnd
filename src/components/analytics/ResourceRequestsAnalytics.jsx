@@ -147,7 +147,7 @@ export default function ResourceRequestsAnalytics({ analytics }) {
                                                 <div className="h-3 w-full bg-slate-200/70 dark:bg-slate-700/50 rounded-full overflow-hidden p-0.5">
                                                     <div
                                                         className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 dark:from-blue-400 dark:to-indigo-500 rounded-full transition-all duration-500"
-                                                        style={{ width: `${percent}%`, minWidth: '6px' }}
+                                                        style={{ width: `${percent}%`, minWidth: percent > 0 ? '6px' : '0px' }}
                                                         title={`${qty.toLocaleString()} units (${percent}% of top demand)`}
                                                     />
                                                 </div>

@@ -41,7 +41,11 @@ export default function EvacuatedHouseholdsTab({
                 title="Evacuated Households"
                 badgeText={`${filteredHouseholds.length} Households`}
                 subtitle="Households currently evacuated and verified in this center"
+                heightClass="h-[calc(100vh-19rem)] min-h-[360px]"
                 selectedCount={selectedHouseholds.length}
+                totalSelectableCount={paginatedHouseholds.length}
+                onSelectAll={() => setSelectedHouseholds(paginatedHouseholds.map(r => r.evacuation_id))}
+                onClearSelection={() => setSelectedHouseholds([])}
                 onDeleteSelected={(canDeleteRecord ?? canManage) && selectedHouseholds.length > 0 ? () => {
                     selectedHouseholds.forEach(id => {
                         setDeleteRecordModal(id);
@@ -57,62 +61,35 @@ export default function EvacuatedHouseholdsTab({
                         totalEntries={filteredHouseholds.length}
                         perPage={10}
                         onPageChange={(page) => setHouseholdPage(page)}
+                        onCreate={canAdmit ? onAdmit : undefined}
+                        createLabel="Admit Household"
                     />
                 }
             >
                 <div className="hidden md:block">
                     <Table>
                         <TableHeader>
-                            <tr className="border-b border-gray-100 dark:border-slate-800">
-                                <TableHead className="w-12">
-                                    <Checkbox
-                                        checked={paginatedHouseholds.length > 0 && selectedHouseholds.length === paginatedHouseholds.length}
-                                        indeterminate={selectedHouseholds.length > 0 && selectedHouseholds.length < paginatedHouseholds.length}
-                                        onChange={() => {
-                                            if (selectedHouseholds.length === paginatedHouseholds.length) {
-                                                setSelectedHouseholds([]);
-                                            } else {
-                                                setSelectedHouseholds(paginatedHouseholds.map(r => r.evacuation_id));
-                                            }
-                                        }}
-                                        ariaLabel="Select all households"
-                                    />
+                            <tr>
+                                <TableHead className="w-11 text-center">
+                                    <div className="flex items-center justify-center">
+                                        <Checkbox
+                                            checked={paginatedHouseholds.length > 0 && selectedHouseholds.length === paginatedHouseholds.length}
+                                            indeterminate={selectedHouseholds.length > 0 && selectedHouseholds.length < paginatedHouseholds.length}
+                                            onChange={() => {
+                                                if (selectedHouseholds.length === paginatedHouseholds.length) {
+                                                    setSelectedHouseholds([]);
+                                                } else {
+                                                    setSelectedHouseholds(paginatedHouseholds.map(r => r.evacuation_id));
+                                                }
+                                            }}
+                                            ariaLabel="Select all households"
+                                        />
+                                    </div>
                                 </TableHead>
-                                <TableHead
-                                    filterable
-                                    filterValue={householdNameFilter}
-                                    onFilterChange={(val) => {
-                                        setHouseholdNameFilter(val);
-                                        setHouseholdPage(1);
-                                    }}
-                                >
-                                    Household & ID
-                                </TableHead>
-                                <TableHead
-                                    filterable
-                                    filterValue={householdContactFilter}
-                                    onFilterChange={(val) => {
-                                        setHouseholdContactFilter(val);
-                                        setHouseholdPage(1);
-                                    }}
-                                >
-                                    Contact Number
-                                </TableHead>
+                                <TableHead>Household &amp; ID</TableHead>
+                                <TableHead>Contact Number</TableHead>
                                 <TableHead>Evacuees</TableHead>
-                                <TableHead
-                                    filterable
-                                    filterValue={householdUnitFilter}
-                                    onFilterChange={(val) => {
-                                        setHouseholdUnitFilter(val);
-                                        setHouseholdPage(1);
-                                    }}
-                                    filterOptions={[
-                                        { value: "assigned", label: "Unit Assigned" },
-                                        { value: "unassigned", label: "Unassigned" },
-                                    ]}
-                                >
-                                    Assigned Unit
-                                </TableHead>
+                                <TableHead>Assigned Unit</TableHead>
                                 <TableHead>Verified On</TableHead>
                             </tr>
                         </TableHeader>

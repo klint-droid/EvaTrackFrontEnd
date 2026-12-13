@@ -272,6 +272,19 @@ export default function IssuesKanbanBoard({
                           </div>
                         ) : null}
 
+                        {/* Carried-over tag for unresolved hazards from ended events */}
+                        {report._carriedOverFrom && (
+                          <div className="mb-1.5">
+                            <span
+                              title={`Unresolved issue carried over from ${report._carriedOverFrom}`}
+                              className="inline-flex items-center gap-1 max-w-full rounded px-1.5 py-0.5 text-[9px] font-bold bg-amber-50 dark:bg-[#332E1B] text-amber-700 dark:text-[#F5CD47] border border-amber-200/80 dark:border-amber-800/50 truncate"
+                            >
+                              <Clock size={9} className="shrink-0" />
+                              <span className="truncate">Carried over · {report._carriedOverFrom}</span>
+                            </span>
+                          </div>
+                        )}
+
                         {/* Evacuation Center */}
                         {report.center?.name && (
                           <div className="flex items-center gap-0.5 text-[9px] text-slate-500 dark:text-slate-400 truncate mb-2">

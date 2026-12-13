@@ -6,7 +6,9 @@ import { updateUser } from "../api/users/updateUser";
 import { deleteUser as deleteUserAPI } from "../api/users/deleteUser";
 import { restoreUser as restoreUserAPI } from "../api/users/restoreUser";
 import { assignCenter } from "../api/users/assignCenter";
+import { getAssignmentLogs } from "../api/users/getAssignmentLogs";
 import { getCenters } from "../api/evacuation/getCenters";
+import { getEvents } from "../api/events/getEvents";
 import { useUserStore } from "../store/useUserStore";
 import { useAlert } from "../context/AlertContext";
 import { removeSavedDraft } from "./useAutoSaveForm";
@@ -121,6 +123,26 @@ export const useUserManagement = () => {
     staleTime: 1000 * 60 * 5,
   });
 
+  // 1b. Events Query (Cached — used for Assignment Log grouping)
+  const { data: events = [] } = useQuery<any[]>({
+    queryKey: ['events'],
+    queryFn: async () => {
+      const res: any = await getEvents();
+      return Array.isArray(res) ? res : (res?.data ?? []);
+    },
+    staleTime: 1000 * 60 * 2,
+  });
+
+  // 1c. Personnel Assignment Logs Query
+  const {
+    data: assignmentLogs = [],
+    isLoading: assignmentLogsLoading,
+  } = useQuery<any[]>({
+    queryKey: ['userAssignmentLogs'],
+    queryFn: getAssignmentLogs,
+    staleTime: 1000 * 30,
+  });
+
   // 2. Users Paginated & Filtered Query
   const {
     data: usersResponse = { data: [] } as any,
@@ -160,12 +182,15 @@ export const useUserManagement = () => {
       }
       return createdUser;
     },
-    onSuccess: () => {
+    onSuccess: (createdUser: any) => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['userAssignmentLogs'] });
       setShowCreateModal(false);
       removeSavedDraft("register_personnel");
       setNewUser({ first_name: "", last_name: "", email: "", password: "", role: "evac_personnel", contact_number: "", assigned_center_id: "" });
       setCreateConfirmState({ isOpen: false, isLoading: false });
+      const label = createdUser?.first_name ? `${createdUser.first_name} ${createdUser.last_name || ""}`.trim() : "Personnel";
+      showAlert(`${label} has been registered successfully.`, "Personnel Created", "success");
     },
     onError: (err: any) => {
       showAlert(err.response?.data?.message || "Create Failed", "Error", "danger");
@@ -242,6 +267,7 @@ export const useUserManagement = () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       setEditingUser(null);
       setUpdateConfirmState({ isOpen: false, isLoading: false });
+      showAlert("Personnel account changes saved successfully.", "Personnel Updated", "success");
     },
     onError: (err: any) => {
       console.error(err);
@@ -285,7 +311,9 @@ export const useUserManagement = () => {
         };
       });
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['userAssignmentLogs'] });
       setDeleteConfirmState({ isOpen: false, userId: null, isLoading: false });
+      showAlert("Personnel account has been archived.", "Account Archived", "success");
     },
     onError: (err: any) => {
       showAlert(err.response?.data?.message || "Archive Failed", "Error", "danger");
@@ -319,6 +347,7 @@ export const useUserManagement = () => {
       });
       queryClient.invalidateQueries({ queryKey: ['users'] });
       setRestoreConfirmState({ isOpen: false, userId: null, isLoading: false });
+      showAlert("Personnel account restored to active personnel.", "Account Restored", "success");
     },
     onError: (err: any) => {
       showAlert(err.response?.data?.message || "Restore Failed", "Error", "danger");
@@ -368,7 +397,13 @@ export const useUserManagement = () => {
         };
       });
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      queryClient.invalidateQueries({ queryKey: ['userAssignmentLogs'] });
       setAssignConfirmState({ isOpen: false, userId: null, centerId: null, isLoading: false });
+      showAlert(
+        normalizedCenterId ? "Station assignment updated successfully." : "Personnel unassigned from evacuation center.",
+        normalizedCenterId ? "Station Assigned" : "Station Unassigned",
+        "success"
+      );
     },
     onError: (err: any) => {
       showAlert(err.response?.data?.message || "Assign failed", "Error", "danger");
@@ -420,6 +455,9 @@ export const useUserManagement = () => {
   return {
     users,
     centers,
+    events,
+    assignmentLogs,
+    assignmentLogsLoading,
     pagination,
     editingUser, setEditingUser,
     showCreateModal, setShowCreateModal,

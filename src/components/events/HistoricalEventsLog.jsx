@@ -13,6 +13,7 @@ export default function HistoricalEventsLog({
       title="Historical Operations Log"
       badgeText={`${historyPagination.total || historicalEvents.length} Archives`}
       subtitle="Past disaster events, emergency responses, and historical incident logs"
+      heightClass="h-[calc(100vh-19rem)] min-h-[360px]"
       pagination={
         <Pagination
           currentPage={historyPagination.current_page || 1}
@@ -20,30 +21,19 @@ export default function HistoricalEventsLog({
           totalEntries={historyPagination.total || 0}
           perPage={historyPagination.per_page || 10}
           onPageChange={(page) => fetchHistory(page)}
+          onRefresh={() => fetchHistory(historyPagination.current_page || 1)}
+          isRefreshing={historyLoading}
         />
       }
     >
       <Table>
         <TableHeader>
-          <tr className="border-b border-slate-100 dark:border-slate-800">
-            <TableHead
-              filterable
-              filterValue={filters.q}
-              onFilterChange={(v) => setFilters((prev) => ({ ...prev, q: v }))}
-            >
-              Name
-            </TableHead>
-            <TableHead
-              filterable
-              filterValue={filters.type_id}
-              onFilterChange={(v) => setFilters((prev) => ({ ...prev, type_id: v }))}
-              filterOptions={disasterTypes.map((t) => ({ value: t.type_id, label: t.type_name }))}
-            >
-              Type
-            </TableHead>
+          <tr>
+            <TableHead>Name</TableHead>
+            <TableHead>Type</TableHead>
             <TableHead>Duration</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead className="w-16 text-right">Actions</TableHead>
           </tr>
         </TableHeader>
         <tbody>

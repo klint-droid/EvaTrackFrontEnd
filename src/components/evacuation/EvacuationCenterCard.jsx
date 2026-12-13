@@ -6,7 +6,9 @@ export default function EvacuationCenterCard({
   center,
   isAssigned,
   isFocused,
+  isSelected = false,
   onFocus,
+  onSelect,
   onNavigate,
   canEdit,
   canDelete,
@@ -54,16 +56,20 @@ export default function EvacuationCenterCard({
   return (
     <div
       onMouseEnter={() => onFocus && onFocus(center.evacuation_center_id)}
-      onClick={() => !isDisabled && onNavigate && onNavigate(center.evacuation_center_id)}
-      title={isDisabled ? "This evacuation center is disabled. Enable it to view details." : undefined}
-      className={`group relative rounded-2xl border transition-all duration-200 p-4 bg-white dark:bg-slate-900 text-left ${
-        isDisabled
-          ? "cursor-not-allowed opacity-75 border-slate-200/80 dark:border-slate-800"
+      onClick={() => {
+        if (onFocus) onFocus(center.evacuation_center_id);
+        if (onSelect) onSelect(center);
+      }}
+      className={`group relative rounded-2xl border transition-all duration-200 p-4 bg-white dark:bg-slate-900 text-left cursor-pointer ${
+        isSelected
+          ? "border-blue-500 ring-2 ring-blue-500/25 shadow-lg shadow-blue-500/10"
+          : isDisabled
+          ? "opacity-75 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
           : isFocused
-          ? "cursor-pointer border-blue-500 ring-2 ring-blue-500/20 shadow-lg shadow-blue-500/5 -translate-y-0.5"
+          ? "border-blue-500 ring-2 ring-blue-500/20 shadow-lg shadow-blue-500/5 -translate-y-0.5"
           : isAssigned
-          ? "cursor-pointer border-blue-300 dark:border-blue-900/50 shadow-sm hover:border-blue-400 hover:shadow-md"
-          : "cursor-pointer border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md"
+          ? "border-blue-300 dark:border-blue-900/50 shadow-sm hover:border-blue-400 hover:shadow-md"
+          : "border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md"
       }`}
     >
       {/* Top row: Icon, Name, Badges & Context Menu */}
@@ -110,8 +116,13 @@ export default function EvacuationCenterCard({
         {/* Row menu for actions */}
         <div onClick={(e) => e.stopPropagation()} className="flex-shrink-0">
           <RowMenu
-            onView={!isDisabled && onNavigate ? () => onNavigate(center.evacuation_center_id) : undefined}
             actions={[
+              ...(!isDisabled && onNavigate
+                ? [{ label: "Manage Station", onClick: () => onNavigate(center.evacuation_center_id) }]
+                : []),
+              ...(onSelect
+                ? [{ label: "Quick Details", onClick: () => onSelect(center) }]
+                : []),
               ...(!isDisabled && canEdit && onAssignPersonnel
                 ? [{ label: "Assign Personnel", onClick: () => onAssignPersonnel(center) }]
                 : []),
@@ -185,9 +196,16 @@ export default function EvacuationCenterCard({
             <Lock size={11} /> Disabled
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onNavigate?.(center.evacuation_center_id);
+            }}
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline transition-transform cursor-pointer"
+          >
             Manage Station <ChevronRight size={13} />
-          </span>
+          </button>
         )}
       </div>
     </div>

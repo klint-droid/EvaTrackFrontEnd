@@ -42,9 +42,13 @@ export default function UnitsTableTab({
             title="Accommodation Units"
             badgeText={`${unitsMeta?.total || units.length} Units`}
             subtitle="Manage housing structures, room capacities, and household allocations"
+            heightClass="h-[calc(100vh-19rem)] min-h-[360px]"
             onAdd={canEditUnits ? () => { setEditingUnit(null); setUnitModal(true); } : undefined}
             addLabel="Add Unit"
             selectedCount={selectedUnits.length}
+            totalSelectableCount={filteredUnits.length}
+            onSelectAll={() => setSelectedUnits(filteredUnits.map(u => u.unit_id))}
+            onClearSelection={() => setSelectedUnits([])}
             onDeleteSelected={canEditUnits && selectedUnits.length > 0 ? () => {
                 selectedUnits.forEach(id => {
                     const target = units.find(u => u.unit_id === id);
@@ -61,54 +65,37 @@ export default function UnitsTableTab({
                     totalEntries={unitsMeta?.total || units.length}
                     perPage={unitsMeta?.per_page || 15}
                     onPageChange={(page) => fetchUnits(page)}
+                    onRefresh={() => fetchUnits(unitsPage)}
+                    onCreate={canEditUnits ? () => { setEditingUnit(null); setUnitModal(true); } : undefined}
+                    createLabel="Add Unit"
                 />
             }
         >
             <div className="hidden md:block">
                 <Table>
                     <TableHeader>
-                        <tr className="border-b border-gray-100 dark:border-slate-800">
-                            <TableHead className="w-12">
-                                <Checkbox
-                                    checked={filteredUnits.length > 0 && selectedUnits.length === filteredUnits.length}
-                                    indeterminate={selectedUnits.length > 0 && selectedUnits.length < filteredUnits.length}
-                                    onChange={() => {
-                                        if (selectedUnits.length === filteredUnits.length) {
-                                            setSelectedUnits([]);
-                                        } else {
-                                            setSelectedUnits(filteredUnits.map(u => u.unit_id));
-                                        }
-                                    }}
-                                    ariaLabel="Select all units"
-                                />
+                        <tr>
+                            <TableHead className="w-11 text-center">
+                                <div className="flex items-center justify-center">
+                                    <Checkbox
+                                        checked={filteredUnits.length > 0 && selectedUnits.length === filteredUnits.length}
+                                        indeterminate={selectedUnits.length > 0 && selectedUnits.length < filteredUnits.length}
+                                        onChange={() => {
+                                            if (selectedUnits.length === filteredUnits.length) {
+                                                setSelectedUnits([]);
+                                            } else {
+                                                setSelectedUnits(filteredUnits.map(u => u.unit_id));
+                                            }
+                                        }}
+                                        ariaLabel="Select all units"
+                                    />
+                                </div>
                             </TableHead>
-                            <TableHead
-                                filterable
-                                filterValue={unitNameFilter}
-                                onFilterChange={setUnitNameFilter}
-                            >
-                                Unit & Type
-                            </TableHead>
-                            <TableHead>
-                                Capacity & Occupancy
-                            </TableHead>
-                            <TableHead
-                                filterable
-                                filterValue={unitStatusFilter}
-                                onFilterChange={setUnitStatusFilter}
-                                filterOptions={[
-                                    { value: "available", label: "Available (< 80%)" },
-                                    { value: "high", label: "High (80% - 99%)" },
-                                    { value: "full", label: "Fully Occupied (100%)" },
-                                    { value: "disabled", label: "Disabled" },
-                                ]}
-                            >
-                                Occupancy Status
-                            </TableHead>
-                            <TableHead className="text-center">
-                                Assigned Households
-                            </TableHead>
-                            {canManage && <TableHead className="text-right">Actions</TableHead>}
+                            <TableHead>Unit &amp; Type</TableHead>
+                            <TableHead>Capacity &amp; Occupancy</TableHead>
+                            <TableHead>Occupancy Status</TableHead>
+                            <TableHead className="text-center">Assigned Households</TableHead>
+                            {canManage && <TableHead className="w-16 text-right">Actions</TableHead>}
                         </tr>
                     </TableHeader>
                     <tbody>

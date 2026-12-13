@@ -8,6 +8,7 @@ export default function EvacueeList({
     isEvacuated,
     isPersonnelUser,
     isAdminUser,
+    isSuperAdminUser = false,
     memberSearch,
     setMemberSearch,
     canEdit,
@@ -109,7 +110,9 @@ export default function EvacueeList({
                         <TableCell className="text-center">
                             {(() => {
                             if (!isMemberEvacuated) {
-                                const canCheckIn = isPersonnelUser && canModify && !!personnelEvacuation?.evacuation_id;
+                                const canCheckIn =
+                                    (isPersonnelUser && canModify && !!personnelEvacuation?.evacuation_id) ||
+                                    (isSuperAdminUser && canModify && allActiveEvacuations.length > 0);
 
                                 if (!canCheckIn) {
                                     return (
@@ -132,7 +135,7 @@ export default function EvacueeList({
                             }
 
                             if (memberAtMyCenter) {
-                                if (canModify && isPersonnelUser) {
+                                if (canModify && (isPersonnelUser || isSuperAdminUser)) {
                                     return (
                                         <select
                                             value="evacuated"
@@ -199,26 +202,26 @@ export default function EvacueeList({
         }
 
         return (
-            <Table>
-                    <TableHeader className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
-                        <tr>
-                            <TableHead className="w-12 text-center">#</TableHead>
-                            <TableHead>Name</TableHead>
-                            <TableHead className="text-center">Age</TableHead>
-                            <TableHead>Gender</TableHead>
-                            <TableHead>Relation</TableHead>
-                            <TableHead>Civil Status</TableHead>
-                            <TableHead>Vulnerable Groups</TableHead>
-                            {showStatus && <TableHead>Verified At</TableHead>}
-                            {showStatus && <TableHead className="text-center">Status</TableHead>}
-                            <TableHead className="w-10 text-right"></TableHead>
-                        </tr>
-                    </TableHeader>
+            <Table scrollHeight="max-h-[420px]">
+                <TableHeader>
+                    <tr>
+                        <TableHead className="w-12 text-center">#</TableHead>
+                        <TableHead>Name</TableHead>
+                        <TableHead className="text-center">Age</TableHead>
+                        <TableHead>Gender</TableHead>
+                        <TableHead>Relation</TableHead>
+                        <TableHead>Civil Status</TableHead>
+                        <TableHead>Vulnerable Groups</TableHead>
+                        {showStatus && <TableHead>Verified At</TableHead>}
+                        {showStatus && <TableHead className="text-center">Status</TableHead>}
+                        <TableHead className="w-12 text-right"></TableHead>
+                    </tr>
+                </TableHeader>
 
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {members.map((member, index) => renderMemberRow(member, index, showStatus, context))}
-                    </tbody>
-                </Table>
+                <tbody>
+                    {members.map((member, index) => renderMemberRow(member, index, showStatus, context))}
+                </tbody>
+            </Table>
         );
     };
 

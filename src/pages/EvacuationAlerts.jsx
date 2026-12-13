@@ -147,24 +147,24 @@ export default function EvacuationAlerts() {
     });
 
     return (
-        <div className="flex items-start min-h-[calc(100vh-3.5rem)] font-sans text-left relative">
+        <div className="flex items-start font-sans text-left relative">
             {/* ─── Left Column: Main Content (shifts left when detail panel is open) ─── */}
             <div
-                className={`flex-1 min-w-0 p-4 sm:p-6 pb-24 lg:pb-8 space-y-6 transition-all duration-300 ${
+                className={`flex-1 min-w-0 p-4 sm:p-5 space-y-4 transition-all duration-300 ${
                     detailId ? 'max-w-none' : 'max-w-6xl mx-auto'
                 }`}
             >
 
                 {/* ── Header ── */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h1 className="text-3xl font-black text-slate-900 dark:text-slate-50 tracking-tight">Evacuation Alerts</h1>
-                        <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">
+                        <h1 className="text-2xl font-black text-slate-900 dark:text-slate-50 tracking-tight">Evacuation Alerts</h1>
+                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
                             Broadcast command, status monitor, and log dispatch control
                         </p>
                     </div>
                     {canCreate && (
-                        <button type="button" onClick={() => { setDetailId(null); setCreateModal(true); }} className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 transition-all active:scale-[0.98]"><Megaphone size={15} /><span>Create Broadcast Alert</span></button>
+                        <button type="button" onClick={() => { setDetailId(null); setCreateModal(true); }} className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all active:scale-[0.98] cursor-pointer"><Megaphone size={14} /><span>Create Broadcast Alert</span></button>
                     )}
                 </div>
 
@@ -172,6 +172,7 @@ export default function EvacuationAlerts() {
                     title="SMS & Push Alerts"
                     badgeText={loading ? <span className="inline-block w-16 h-3 bg-blue-200/70 dark:bg-blue-800/60 rounded animate-pulse align-middle" /> : `${pagination.total || alerts.length} Dispatches`}
                     subtitle="Broadcast emergency warnings, SMS notifications, and mobile push alerts"
+                    heightClass="h-[calc(100vh-13.75rem)] min-h-[380px]"
                     pagination={
                         <Pagination
                             currentPage={pagination.current_page || 1}
@@ -179,40 +180,25 @@ export default function EvacuationAlerts() {
                             totalEntries={pagination.total || alerts.length}
                             perPage={pagination.per_page || 10}
                             onPageChange={(page) => fetchAlerts(page)}
+                            onRefresh={() => fetchAlerts(pagination.current_page || 1, true)}
+                            isRefreshing={loading}
+                            onCreate={canCreate ? () => { setDetailId(null); setCreateModal(true); } : undefined}
+                            createLabel="Create Alert"
                         />
                     }
                 >
                     <Table>
                         <TableHeader>
-                            <tr className="border-b border-slate-100 dark:border-slate-800">
-                                <TableHead
-                                  filterable
-                                  filterValue={searchTerm}
-                                  onFilterChange={(v) => setSearchTerm(v)}
-                                >
-                                  Broadcast Message
-                                </TableHead>
+                            <tr>
+                                <TableHead>Broadcast Message</TableHead>
                                 <TableHead>Target</TableHead>
                                 <TableHead className="text-center">Recipients</TableHead>
-                                <TableHead
-                                  filterable
-                                  filterValue={statusFilter}
-                                  onFilterChange={(v) => setStatusFilter(v)}
-                                  filterOptions={[
-                                    { value: 'sent', label: 'Sent' },
-                                    { value: 'failed', label: 'Failed' },
-                                    { value: 'scheduled', label: 'Scheduled' },
-                                    { value: 'pending', label: 'Pending' },
-                                    { value: 'cancelled', label: 'Stopped' },
-                                  ]}
-                                >
-                                  Delivery Status
-                                </TableHead>
+                                <TableHead>Delivery Status</TableHead>
                                 <TableHead>Timestamp</TableHead>
-                                <TableHead className="text-right">Actions</TableHead>
+                                <TableHead className="w-16 text-right">Actions</TableHead>
                             </tr>
                         </TableHeader>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        <tbody>
                             {loading ? (
                                 [...Array(6)].map((_, i) => (
                                     <TableRow key={i} className="animate-pulse">
@@ -407,6 +393,7 @@ export default function EvacuationAlerts() {
                     onClose={() => setCreateModal(false)}
                     onSent={() => {
                         alertsCache = null;
+                        showAlert('Emergency broadcast alert dispatched successfully.', 'Alert Sent', 'success');
                         fetchAlerts(1, true);
                     }}
                 />
