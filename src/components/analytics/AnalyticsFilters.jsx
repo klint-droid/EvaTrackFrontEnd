@@ -1,73 +1,106 @@
 import React from "react";
-import { Calendar, RotateCcw } from "lucide-react";
+import { Clock, RotateCcw } from "lucide-react";
 import { Select } from "../../ui/Select";
-import { Input } from "../../ui/Input";
 
-export const getPresetDates = (days) => {
-    const end = new Date();
-    const start = new Date();
-    start.setDate(end.getDate() - days);
+export const DEFAULT_RANGE = "7d";
 
-    const format = (d) => {
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, "0");
-        const day = String(d.getDate()).padStart(2, "0");
-        return `${year}-${month}-${day}`;
-    };
-
-    return {
-        startDate: format(start),
-        endDate: format(end),
-    };
+const formatShortDate = (value) => {
+    if (!value) return "";
+    const parsed = new Date(String(value).replace(" ", "T"));
+    if (Number.isNaN(parsed.getTime())) return "";
+    return parsed.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+    });
 };
 
 export default function AnalyticsFilters({
     isPersonnel,
+    selectedEventId,
+    onEventChange,
+    events = [],
     selectedCenterId,
     setSelectedCenterId,
     centers = [],
     assignedCenter,
-    startDate,
-    setStartDate,
-    endDate,
-    setEndDate
+    range,
+    setRange,
+    defaultEventId = "all",
+    defaultRange = DEFAULT_RANGE,
 }) {
-    const default7Days = getPresetDates(7);
-    const preset30Days = getPresetDates(30);
+    const selectedEvent = events.find((e) => e.event_id === selectedEventId) || null;
+    const isEndedEvent = Boolean(selectedEvent && !selectedEvent.is_active);
+    const hasSelectedEvent = selectedEventId && selectedEventId !== "all";
 
-    const is7DaysActive = startDate === default7Days.startDate && endDate === default7Days.endDate;
-    const is30DaysActive = startDate === preset30Days.startDate && endDate === preset30Days.endDate;
-    const isAllTimeActive = !startDate && !endDate;
+    const rangeOptions = [
+        {
+            value: "24h",
+            label: "24 Hours",
+            title: isEndedEvent ? "Final 24 hours of this event" : "Last 24 hours",
+        },
+        {
+            value: "3d",
+            label: "3 Days",
+            title: isEndedEvent ? "Final 3 days of this event" : "Last 3 days",
+        },
+        {
+            value: "7d",
+            label: "7 Days",
+            title: isEndedEvent ? "Final 7 days of this event" : "Last 7 days",
+        },
+        {
+            value: "all",
+            label: hasSelectedEvent ? "Full Duration" : "All Time",
+            title: hasSelectedEvent ? "Entire duration of the selected disaster event" : "All recorded history",
+        },
+    ];
 
     const hasNonDefaultFilter = Boolean(
-        !is7DaysActive || (!isPersonnel && selectedCenterId !== "all")
+        selectedEventId !== defaultEventId ||
+        range !== defaultRange ||
+        (!isPersonnel && selectedCenterId !== "all")
     );
 
-    const handleApplyPreset = (days) => {
-        if (days === 0) {
-            setStartDate("");
-            setEndDate("");
-        } else {
-            const preset = getPresetDates(days);
-            setStartDate(preset.startDate);
-            setEndDate(preset.endDate);
-        }
-    };
-
     const handleResetToDefault = () => {
-        const d = getPresetDates(7);
-        setStartDate(d.startDate);
-        setEndDate(d.endDate);
+        onEventChange(defaultEventId, defaultRange);
         if (!isPersonnel) {
             setSelectedCenterId("all");
         }
     };
 
     return (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors text-left">
-            {/* Evacuation Center Selector */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
-                <div className="flex flex-col gap-1 min-w-[240px]">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex flex-col xl:flex-row xl:items-end justify-between gap-4 transition-colors text-left">
+            {/* Left Group: Disaster Event + Evacuation Center */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 w-full xl:w-auto flex-wrap">
+                {/* Disaster Event Selector */}
+                <div className="flex flex-col gap-1 min-w-[230px]">
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                        Disaster Event
+                    </span>
+                    <Select
+                        value={selectedEventId}
+                        onChange={(e) => onEventChange(e.target.value)}
+                        options={[
+                            { value: "all", label: "🌐 All Disaster Events" },
+                            ...events.map((evt) => {
+                                const startedLabel = formatShortDate(evt.started_at);
+                                const statusTag = evt.is_active
+                                    ? "Active"
+                                    : startedLabel
+                                    ? `Ended • ${startedLabel}`
+                                    : "Ended";
+                                return {
+                                    value: evt.event_id,
+                                    label: `${evt.is_active ? "🔴 " : ""}${evt.name} (${statusTag})`,
+                                };
+                            }),
+                        ]}
+                    />
+                </div>
+
+                {/* Evacuation Center Selector */}
+                <div className="flex flex-col gap-1 min-w-[220px]">
                     <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                         Evacuation Center
                     </span>
@@ -76,11 +109,11 @@ export default function AnalyticsFilters({
                             value={selectedCenterId}
                             onChange={(e) => setSelectedCenterId(e.target.value)}
                             options={[
-                                { value: 'all', label: '🏢 All Evacuation Centers' },
-                                ...centers.map(center => ({
+                                { value: "all", label: "🏢 All Evacuation Centers" },
+                                ...centers.map((center) => ({
                                     value: center.evacuation_center_id,
-                                    label: center.name
-                                }))
+                                    label: center.name,
+                                })),
                             ]}
                         />
                     ) : (
@@ -91,86 +124,46 @@ export default function AnalyticsFilters({
                 </div>
             </div>
 
-            {/* Time Presets & Date Pickers */}
-            <div className="flex flex-col sm:flex-row sm:items-end gap-3 w-full lg:w-auto justify-start lg:justify-end flex-wrap">
-                {/* Quick Preset Buttons */}
+            {/* Right Group: Time Window Presets & Reset */}
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3 w-full xl:w-auto justify-start xl:justify-end flex-wrap">
                 <div className="flex flex-col gap-1">
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                        Date Window
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                        <Clock size={11} />
+                        Time Window
                     </span>
-                    <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
-                        <button
-                            type="button"
-                            onClick={() => handleApplyPreset(7)}
-                            className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                                is7DaysActive 
-                                    ? "bg-blue-600 text-white shadow-xs" 
-                                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                            }`}
-                        >
-                            Last 7 Days
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleApplyPreset(30)}
-                            className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                                is30DaysActive 
-                                    ? "bg-blue-600 text-white shadow-xs" 
-                                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                            }`}
-                        >
-                            30 Days
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleApplyPreset(0)}
-                            className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                                isAllTimeActive 
-                                    ? "bg-blue-600 text-white shadow-xs" 
-                                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                            }`}
-                        >
-                            All Time
-                        </button>
+                    <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700/80 flex-wrap">
+                        {rangeOptions.map((option) => {
+                            const isActive = range === option.value;
+                            return (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    title={option.title}
+                                    onClick={() => setRange(option.value)}
+                                    aria-pressed={isActive}
+                                    className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+                                        isActive
+                                            ? "bg-blue-600 text-white shadow-xs"
+                                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                                    }`}
+                                >
+                                    {option.label}
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
 
-                {/* From Date Picker */}
-                <div className="flex flex-col gap-1">
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                        From Date
-                    </span>
-                    <Input
-                        type="date"
-                        icon={Calendar}
-                        value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
-                    />
-                </div>
-
-                {/* To Date Picker */}
-                <div className="flex flex-col gap-1">
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                        To Date
-                    </span>
-                    <Input
-                        type="date"
-                        icon={Calendar}
-                        value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
-                    />
-                </div>
-
-                {/* Reset to 7 Days Button */}
+                {/* Reset to default */}
                 {hasNonDefaultFilter && (
                     <button
                         type="button"
                         onClick={handleResetToDefault}
-                        title="Reset to default 7-day view"
+                        title="Reset filters to default"
                         className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors border border-blue-200 dark:border-blue-900/50 cursor-pointer shrink-0"
                     >
                         <RotateCcw size={13} />
-                        <span>Reset (7 Days)</span>
+                        <span>Reset</span>
                     </button>
                 )}
             </div>

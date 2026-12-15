@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { 
   AlertCircle, CheckCircle2, Plus, Inbox, Kanban, List as ListIcon,
   Search, Building2,
   RefreshCw, AlertTriangle, MapPin, Layers, ChevronDown, X
 } from 'lucide-react';
-import JiraListView from '../components/resourceRequests/JiraListView';
+import RequestsListView from '../components/resourceRequests/RequestsListView';
 import RequestModal from '../components/resourceRequests/RequestModal';
 import KanbanBoard from '../components/resourceRequests/KanbanBoard';
 import { useResourceRequests } from '../hooks/useResourceRequests';
@@ -19,6 +20,7 @@ export default function ResourceRequests() {
   const {
     requests,
     centers,
+    resourceTypes,
     activeEvents,
     selectedEventId, setSelectedEventId,
     loading,
@@ -39,6 +41,7 @@ export default function ResourceRequests() {
   } = useResourceRequests();
 
   const [viewMode, setViewMode] = useState(() => localStorage.getItem('rr_view_mode') || 'kanban');
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedCenterFilter, setSelectedCenterFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [incomingModalOpen, setIncomingModalOpen] = useState(false);
@@ -80,6 +83,19 @@ export default function ResourceRequests() {
   useEffect(() => {
     localStorage.setItem('rr_view_mode', viewMode);
   }, [viewMode]);
+
+  // Deep-link support: open specific request modal/drawer when navigated from a mention notification
+  useEffect(() => {
+    const openId = searchParams.get('open');
+    if (!openId || displayedRequests.length === 0) return;
+    const match = displayedRequests.find((r) => String(r.request_id) === String(openId));
+    if (match) {
+      setViewingRequest(match);
+      const next = new URLSearchParams(searchParams);
+      next.delete('open');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, displayedRequests, setViewingRequest, setSearchParams]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -138,16 +154,15 @@ export default function ResourceRequests() {
   const approvedCount = filteredRequests.filter(r => r.status?.status_key === 'approved' || r.status === 'approved').length;
   const rejectedCount = filteredRequests.filter(r => r.status?.status_key === 'rejected' || r.status === 'rejected').length;
 
-  const activeViewingRequest = viewingRequest
-    ? displayedRequests.find((r) => r.request_id === viewingRequest.request_id) || viewingRequest
-    : null;
+  const activeViewingRequest = viewingRequest;
+  const isListDrawerOpen = Boolean(activeViewingRequest && viewMode !== 'kanban');
 
   return (
     <div className="flex items-start min-h-[calc(100vh-3.5rem)] font-sans text-left relative">
-      {/* ─── Left Column: Main Content (shifts left when detail panel is open) ─── */}
+      {/* ─── Left Column: Main Content (shifts left only when List mode drawer is open) ─── */}
       <div
         className={`flex-1 min-w-0 p-4 sm:p-6 pb-24 lg:pb-8 space-y-6 transition-all duration-300 ${
-          activeViewingRequest ? 'max-w-none' : 'max-w-6xl mx-auto'
+          isListDrawerOpen ? 'max-w-none' : 'max-w-6xl mx-auto'
         }`}
       >
       
@@ -236,7 +251,7 @@ export default function ResourceRequests() {
           </div>
         </div>
 
-        {/* ─── Jira-Style Filter Toolbar ─── */}
+        {/* ─── Resource Requests Filter Toolbar ─── */}
         <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2">
 
           {/* Search Input */}
@@ -369,7 +384,7 @@ export default function ResourceRequests() {
         </div>
       ) : (
         <div className="animate-in fade-in duration-200">
-          <JiraListView
+          <RequestsListView
             requests={filteredRequests}
             loading={loading}
             canUpdateStatus={canUpdateStatus}
@@ -383,7 +398,7 @@ export default function ResourceRequests() {
       )}
       </div>
 
-      {/* ─── View & Update Details Inline Side Panel (Jira-Style) ─── */}
+      {/* ─── View & Update Details (Modal in Kanban Board, Side Drawer in List Mode) ─── */}
       <ViewRequestDetailsModal 
         request={activeViewingRequest}
         onClose={() => setViewingRequest(null)}
@@ -391,6 +406,7 @@ export default function ResourceRequests() {
         canUpdateStatus={canUpdateStatus}
         handleStatusChange={handleStatusChange}
         handleDelete={handleDelete}
+        presentation={viewMode === 'kanban' ? 'modal' : 'drawer'}
       />
 
       {/* ─── Incoming Requests List Modal ─── */}
@@ -413,6 +429,7 @@ export default function ResourceRequests() {
         canChooseCenter={canChooseCenter}
         canUpdateStatus={canUpdateStatus}
         centers={centers}
+        resourceTypes={resourceTypes}
         handleSubmit={handleSubmit}
         saving={saving}
       />

@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   X, Users, Phone, Home, Calendar, Clock,
-  CheckCircle2, ExternalLink, Trash2, ArrowRight, MapPin, Loader2
+  CheckCircle2, Trash2, ArrowRight, MapPin, Loader2
 } from 'lucide-react';
-import ActionMenu from '../ui/ActionMenu';
 
 function Field({ label, icon: Icon, children }) {
   return (
@@ -30,7 +29,7 @@ export default function ViewEvacuatedHouseholdDrawer({
   assignConfirmOpen = false,
   unassignConfirmOpen = false,
 }) {
-  const [localUnitId, setLocalUnitId] = useState('');
+  const [pendingUnit, setPendingUnit] = useState(null);
 
   const alloc =
     record?.unit_allocation ||
@@ -41,13 +40,16 @@ export default function ViewEvacuatedHouseholdDrawer({
   const currentAllocationId = alloc?.allocation_id;
   const currentUnitId = alloc?.unit_id || alloc?.unit?.unit_id || record?.unit?.unit_id || '';
 
-  useEffect(() => {
-    if (record && !assignConfirmOpen && !unassignConfirmOpen) {
-      setLocalUnitId(String(currentUnitId ?? ''));
-    }
-  }, [record, currentUnitId, assignConfirmOpen, unassignConfirmOpen]);
-
   if (!record) return null;
+
+  // Derive select value from live record prop; only show pending pick while confirm dialog is open
+  const serverUnitId = String(currentUnitId ?? '');
+  const localUnitId =
+    (assignConfirmOpen || unassignConfirmOpen) &&
+    pendingUnit &&
+    String(pendingUnit.evacuationId) === String(record.evacuation_id)
+      ? pendingUnit.unitId
+      : serverUnitId;
 
   const household = record.household || {};
   const matchedUnitFromList = units.find(
@@ -87,7 +89,7 @@ export default function ViewEvacuatedHouseholdDrawer({
         onClick={onClose}
       />
 
-      {/* Jira-Style Inline Right Detail Panel (matches Issue Reports ViewDetailsModal) */}
+      {/* Inline Right Detail Panel */}
       <aside className="fixed inset-x-0 top-14 bottom-0 z-40 md:sticky md:top-0 md:inset-auto md:h-[calc(100vh-3.5rem)] w-full md:w-[350px] xl:w-[400px] shrink-0 bg-white dark:bg-[#0f1623] border-l border-slate-200 dark:border-[#1e2a3d] shadow-xl md:shadow-none flex flex-col animate-in slide-in-from-right duration-200 overflow-hidden text-left">
 
         {/* ── Drawer Top Bar ── */}
@@ -100,30 +102,11 @@ export default function ViewEvacuatedHouseholdDrawer({
             </span>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {onViewProfile && (
-              <button
-                type="button"
-                onClick={() => onViewProfile(record)}
-                className="px-2 py-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-md transition-colors inline-flex items-center gap-1"
-              >
-                Profile <ExternalLink size={11} />
-              </button>
-            )}
-            <ActionMenu
-              onView={onViewProfile ? () => onViewProfile(record) : undefined}
-              onDelete={
-                canManage && onDeleteRecord
-                  ? () => {
-                      onClose();
-                      onDeleteRecord(record.evacuation_id);
-                    }
-                  : undefined
-              }
-              canDelete={canManage}
-            />
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-colors"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-colors cursor-pointer"
+              title="Close panel"
             >
               <X size={15} />
             </button>
@@ -239,7 +222,7 @@ export default function ViewEvacuatedHouseholdDrawer({
                     onChange={(e) => {
                       const newVal = e.target.value;
                       if (newVal === String(currentUnitId ?? '')) return;
-                      setLocalUnitId(newVal);
+                      setPendingUnit({ evacuationId: record.evacuation_id, unitId: newVal });
 
                       if (!newVal) {
                         if (currentUnitId && currentAllocationId && onUnassignUnit) {
@@ -264,6 +247,7 @@ export default function ViewEvacuatedHouseholdDrawer({
                   >
                     <option value="">Unassigned (No Room / Unit)</option>
                     {units.map((u) => {
+                      const isUnitDisabled = u.status === 'inactive' || Boolean(u.deleted_at);
                       const occupancy = Number(u.current_occupancy ?? 0);
                       const capacity = Number(u.max_capacity ?? 0);
                       const available = Math.max(0, capacity - occupancy);
@@ -275,10 +259,12 @@ export default function ViewEvacuatedHouseholdDrawer({
                         <option
                           key={u.unit_id}
                           value={String(u.unit_id)}
-                          disabled={insufficientSpace}
+                          disabled={insufficientSpace || (isUnitDisabled && !isCurrent)}
                         >
                           {u.name} ({typeLabel} • {occupancy}/{capacity}
-                          {insufficientSpace
+                          {isUnitDisabled
+                            ? ' — Disabled'
+                            : insufficientSpace
                             ? ` — Needs ${memberCount} slots`
                             : ` — ${available} slots left`}
                           )

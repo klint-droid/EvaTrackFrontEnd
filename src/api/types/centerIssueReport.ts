@@ -8,7 +8,7 @@ export interface CenterIssueReport {
     handled_by: string | null;
     category_id: number;
     title: string;
-    description: string;
+    description: string | null;
     severity_id: number;
     status_id: number;
     created_at: string;
@@ -24,4 +24,12 @@ export interface CenterIssueReport {
     reported_by_user: User | null;
     handled_by_user: User | null;
     center?: Center | null;
+    attachment_url?: string | null;
+    attachment_urls?: string[];
+    attachments?: Array<{
+        url: string;
+        type: 'image' | 'video';
+        name: string;
+        path?: string;
+    }>;
 }

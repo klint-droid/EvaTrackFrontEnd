@@ -64,18 +64,28 @@ export function useEvacuationDetail() {
     centerId: id,
     selectedEventId,
     onMutationSuccess: async (action, data) => {
+      const unitIdsToRefresh = new Set<string | number>();
       if ((action === 'unassign' || action === 'assign') && data?.unitId) {
-        await unitsDomain.fetchAllocations(data.unitId);
-      } else if (action === 'deleteRecord' && unitsDomain.expandedUnit) {
-        await unitsDomain.fetchAllocations(unitsDomain.expandedUnit);
+        unitIdsToRefresh.add(data.unitId);
       }
+      if (unitsDomain.expandedUnit) {
+        unitIdsToRefresh.add(unitsDomain.expandedUnit);
+      }
+      if (unitsDomain.viewingUnit?.unit_id) {
+        unitIdsToRefresh.add(unitsDomain.viewingUnit.unit_id);
+      }
+      await Promise.all(
+        Array.from(unitIdsToRefresh).map((uid) => unitsDomain.fetchAllocations(uid))
+      );
     },
   });
 
   // Permissions via Capability Matrix (OCP)
-  const canManage = can('centers:manage') || isPersonnel();
-  const canAdmit = can('evacuees:admit');
+  // Household admissions and room allocations are on-site operations reserved for personnel
+  const canManage = can('allocations:manage') && isPersonnel();
+  const canAdmit = can('evacuees:admit') && isPersonnel();
   const canEditUnits = can('units:manage');
+  const canDeleteRecord = can('centers:manage') || isPersonnel();
 
   const loading = isCenterLoading || unitsDomain.isUnitsLoading;
 
@@ -113,6 +123,7 @@ export function useEvacuationDetail() {
     canManage,
     canAdmit,
     canEditUnits,
+    canDeleteRecord,
 
     // Units Domain (spread from useCenterUnits)
     units: unitsDomain.units,

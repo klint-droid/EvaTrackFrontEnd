@@ -32,7 +32,7 @@ export function useCenterHouseholds({
 
   // Selection & Modals
   const [selectedHouseholds, setSelectedHouseholds] = useState<any[]>([]);
-  const [viewingHousehold, setViewingHousehold] = useState<any>(null);
+  const [viewingHouseholdId, setViewingHouseholdId] = useState<string | number | null>(null);
   const [assignUnitModal, setAssignUnitModal] = useState<any>(null);
   const [isAssigningUnit, setIsAssigningUnit] = useState<boolean>(false);
   const [unassignModal, setUnassignModal] = useState<any>(null);
@@ -56,6 +56,21 @@ export function useCenterHouseholds({
 
   const evacuatedHouseholds: any[] = householdsResponse?.data || [];
 
+  // Single source of truth: derive open household drawer directly from live query
+  const viewingHousehold = viewingHouseholdId != null
+    ? evacuatedHouseholds.find((r: any) => String(r.evacuation_id) === String(viewingHouseholdId)) ?? null
+    : null;
+
+  const setViewingHousehold = (recordOrId: any) => {
+    if (recordOrId == null) {
+      setViewingHouseholdId(null);
+    } else if (typeof recordOrId === 'object') {
+      setViewingHouseholdId(recordOrId.evacuation_id ?? null);
+    } else {
+      setViewingHouseholdId(recordOrId);
+    }
+  };
+
   const fetchEvacuatedHouseholds = () => {
     return queryClient.invalidateQueries({ queryKey: ['centerHouseholds', centerId] });
   };
@@ -64,7 +79,29 @@ export function useCenterHouseholds({
     if (!assignUnitModal) return;
     setIsAssigningUnit(true);
     try {
-      await assignHousehold(assignUnitModal.unitId, assignUnitModal.evacuationId);
+      const assignRes: any = await assignHousehold(assignUnitModal.unitId, assignUnitModal.evacuationId);
+      const newAlloc = assignRes?.data || assignRes?.allocation || {
+        allocation_id: assignRes?.allocation_id,
+        unit_id: assignUnitModal.unitId,
+        unit: assignUnitModal.unit,
+      };
+      // Immediately patch household query cache so open drawer reflects the new unit right away
+      queryClient.setQueriesData({ queryKey: ['centerHouseholds', centerId] }, (old: any) => {
+        if (!old?.data || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.map((r: any) =>
+            String(r.evacuation_id) === String(assignUnitModal.evacuationId)
+              ? {
+                  ...r,
+                  unit: assignUnitModal.unit ?? newAlloc.unit ?? r.unit,
+                  unit_allocation: { ...newAlloc, unit: assignUnitModal.unit ?? newAlloc.unit },
+                  unit_allocations: [{ ...newAlloc, unit: assignUnitModal.unit ?? newAlloc.unit }],
+                }
+              : r
+          ),
+        };
+      });
       clearDashboardCache();
       clearHouseholdsCache();
       clearAnalyticsCache();
@@ -88,6 +125,27 @@ export function useCenterHouseholds({
     setIsUnassigning(true);
     try {
       await unassignHousehold(unassignModal.unitId, unassignModal.allocationId);
+      // Immediately clear allocation in household query cache so open drawer updates right away
+      queryClient.setQueriesData({ queryKey: ['centerHouseholds', centerId] }, (old: any) => {
+        if (!old?.data || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.map((r: any) => {
+            const allocId =
+              r.unit_allocation?.allocation_id ??
+              r.unitAllocation?.allocation_id ??
+              r.unit_allocations?.[0]?.allocation_id;
+            if (String(allocId) !== String(unassignModal.allocationId)) return r;
+            return {
+              ...r,
+              unit: null,
+              unit_allocation: null,
+              unitAllocation: null,
+              unit_allocations: [],
+            };
+          }),
+        };
+      });
       clearDashboardCache();
       clearHouseholdsCache();
       clearAnalyticsCache();
@@ -110,7 +168,18 @@ export function useCenterHouseholds({
     if (!deleteRecordModal) return;
     setIsDeletingRecord(true);
     try {
-      await deleteRecord(deleteRecordModal);
+      const deletedId = deleteRecordModal;
+      await deleteRecord(deletedId);
+      if (String(viewingHouseholdId) === String(deletedId)) {
+        setViewingHouseholdId(null);
+      }
+      queryClient.setQueriesData({ queryKey: ['centerHouseholds', centerId] }, (old: any) => {
+        if (!old?.data || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.filter((r: any) => String(r.evacuation_id) !== String(deletedId)),
+        };
+      });
       clearDashboardCache();
       clearHouseholdsCache();
       clearAnalyticsCache();
@@ -119,7 +188,7 @@ export function useCenterHouseholds({
       queryClient.invalidateQueries({ queryKey: ['centerUnits', centerId] });
       queryClient.invalidateQueries({ queryKey: ['centerHouseholds', centerId] });
       if (onMutationSuccess) {
-        onMutationSuccess('deleteRecord', deleteRecordModal);
+        onMutationSuccess('deleteRecord', deletedId);
       }
       setDeleteRecordModal(null);
     } catch (err: any) {
@@ -130,7 +199,12 @@ export function useCenterHouseholds({
   };
 
   // Filter Computations
+  const isLiveEventView = !selectedEventId || selectedEventId === 'all';
   const filteredHouseholds = evacuatedHouseholds.filter((record) => {
+    if (isLiveEventView && record.event?.ended_at) {
+      return false;
+    }
+
     const isCheckedOut =
       record.household_status_id === 6 ||
       record.household_status_id === '6' ||

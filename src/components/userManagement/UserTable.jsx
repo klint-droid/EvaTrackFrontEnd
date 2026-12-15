@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { Phone, AlertCircle, MapPin } from "lucide-react";
+import { Phone, AlertCircle, MapPin, Archive } from "lucide-react";
 import {
   Table,
   TableHeader,
@@ -40,11 +40,14 @@ export default function UserTable({
   centers = [],
   pagination,
   fetchUsers,
+  isArchivedTab = false,
   canEdit,
   canDelete,
+  canRestore,
   canAssign,
   setEditingUser,
   triggerDeleteUser,
+  triggerRestoreUser,
   triggerAssignCenter,
   assigningUserId,
   formatPhone,
@@ -55,6 +58,12 @@ export default function UserTable({
   viewingUser,
   onView,
 }) {
+  const formatArchivedDate = (iso) => {
+    if (!iso) return "Archived";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "Archived";
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  };
   const [columnFilters, setColumnFilters] = useState({
     name: "",
     contact: "",
@@ -139,20 +148,24 @@ export default function UserTable({
               >
                 Role
               </TableHead>
-              <TableHead
-                filterable
-                filterValue={columnFilters.center}
-                onFilterChange={(val) => setColumnFilters((prev) => ({ ...prev, center: val }))}
-                filterOptions={[
-                  { value: "unassigned", label: "Unassigned" },
-                  ...centers.map((c) => ({
-                    value: String(c.evacuation_center_id),
-                    label: c.name,
-                  })),
-                ]}
-              >
-                Station Assignment
-              </TableHead>
+              {isArchivedTab ? (
+                <TableHead>Archived Date</TableHead>
+              ) : (
+                <TableHead
+                  filterable
+                  filterValue={columnFilters.center}
+                  onFilterChange={(val) => setColumnFilters((prev) => ({ ...prev, center: val }))}
+                  filterOptions={[
+                    { value: "unassigned", label: "Unassigned" },
+                    ...centers.map((c) => ({
+                      value: String(c.evacuation_center_id),
+                      label: c.name,
+                    })),
+                  ]}
+                >
+                  Station Assignment
+                </TableHead>
+              )}
               <TableHead className="text-right">Actions</TableHead>
             </tr>
           </TableHeader>
@@ -229,7 +242,12 @@ export default function UserTable({
                       />
                     </TableCell>
                     <TableCell>
-                      {user.role === "evac_personnel" ? (
+                      {isArchivedTab ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                          <Archive size={11} />
+                          {formatArchivedDate(user.archived_at)}
+                        </span>
+                      ) : user.role === "evac_personnel" ? (
                         (() => {
                           const center = centers.find(
                             (c) => String(c.evacuation_center_id) === String(user.assigned_center_id)
@@ -250,8 +268,15 @@ export default function UserTable({
                     <TableCell className="text-right">
                       <RowMenu
                         onView={onView ? () => onView(user) : undefined}
-                        onEdit={canEdit(user) ? () => setEditingUser(user) : undefined}
-                        onDelete={canDelete(user) ? () => triggerDeleteUser(user.user_id) : undefined}
+                        onEdit={!isArchivedTab && canEdit(user) ? () => setEditingUser(user) : undefined}
+                        actions={[
+                          ...(!isArchivedTab && canDelete(user)
+                            ? [{ label: "Archive", danger: true, onClick: () => triggerDeleteUser(user.user_id) }]
+                            : []),
+                          ...(isArchivedTab && canRestore && canRestore(user)
+                            ? [{ label: "Restore Account", onClick: () => triggerRestoreUser(user.user_id) }]
+                            : []),
+                        ]}
                       />
                     </TableCell>
                   </TableRow>
@@ -359,8 +384,15 @@ export default function UserTable({
                 <div className="flex items-center justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
                   <RowMenu
                     onView={onView ? () => onView(user) : undefined}
-                    onEdit={canEdit(user) ? () => setEditingUser(user) : undefined}
-                    onDelete={canDelete(user) ? () => triggerDeleteUser(user.user_id) : undefined}
+                    onEdit={!isArchivedTab && canEdit(user) ? () => setEditingUser(user) : undefined}
+                    actions={[
+                      ...(!isArchivedTab && canDelete(user)
+                        ? [{ label: "Archive", danger: true, onClick: () => triggerDeleteUser(user.user_id) }]
+                        : []),
+                      ...(isArchivedTab && canRestore && canRestore(user)
+                        ? [{ label: "Restore Account", onClick: () => triggerRestoreUser(user.user_id) }]
+                        : []),
+                    ]}
                   />
                 </div>
               </div>

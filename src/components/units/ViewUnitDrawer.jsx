@@ -1,9 +1,8 @@
 import React from 'react';
 import {
   X, Home, Users, Hash,
-  DoorOpen, Edit3, Plus, Trash2
+  DoorOpen, Edit3, Plus, Ban, CheckCircle2
 } from 'lucide-react';
-import ActionMenu from '../ui/ActionMenu';
 
 function Field({ label, icon: Icon, children }) {
   return (
@@ -32,17 +31,26 @@ export default function ViewUnitDrawer({
   const occupancy = Number(unit.current_occupancy ?? 0);
   const capacity = Number(unit.max_capacity ?? 0);
   const percent = capacity > 0 ? Math.round((occupancy / capacity) * 100) : 0;
-  const isFull = percent >= 100;
-  const isHigh = percent >= 80 && percent < 100;
+  const isDisabled = unit.status === 'inactive' || Boolean(unit.deleted_at);
+  const isFull = !isDisabled && percent >= 100;
+  const isHigh = !isDisabled && percent >= 80 && percent < 100;
 
-  const statusLabel = isFull ? 'Fully Occupied' : isHigh ? 'High Occupancy' : 'Available';
-  const statusColor = isFull
+  const statusLabel = isDisabled
+    ? 'Disabled'
+    : isFull
+    ? 'Fully Occupied'
+    : isHigh
+    ? 'High Occupancy'
+    : 'Available';
+  const statusColor = isDisabled
+    ? 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-400/40'
+    : isFull
     ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-400/40'
     : isHigh
     ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-400/40'
     : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-400/40';
 
-  const progressColor = isFull ? 'bg-rose-500' : isHigh ? 'bg-amber-500' : 'bg-emerald-500';
+  const progressColor = isDisabled ? 'bg-slate-400' : isFull ? 'bg-rose-500' : isHigh ? 'bg-amber-500' : 'bg-emerald-500';
 
   return (
     <>
@@ -52,7 +60,7 @@ export default function ViewUnitDrawer({
         onClick={onClose}
       />
 
-      {/* Jira-Style Inline Right Detail Panel (matches Issue Reports ViewDetailsModal) */}
+      {/* Inline Right Detail Panel */}
       <aside className="fixed inset-x-0 top-14 bottom-0 z-40 md:sticky md:top-0 md:inset-auto md:h-[calc(100vh-3.5rem)] w-full md:w-[350px] xl:w-[400px] shrink-0 bg-white dark:bg-[#0f1623] border-l border-slate-200 dark:border-[#1e2a3d] shadow-xl md:shadow-none flex flex-col animate-in slide-in-from-right duration-200 overflow-hidden text-left">
 
         {/* ── Drawer Top Bar ── */}
@@ -65,25 +73,11 @@ export default function ViewUnitDrawer({
             </span>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {canEdit && onEdit && (
-              <button
-                type="button"
-                onClick={() => onEdit(unit)}
-                className="px-2 py-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-md transition-colors"
-              >
-                Edit
-              </button>
-            )}
-            {(canEdit || canManage) && (
-              <ActionMenu
-                onEdit={canEdit && onEdit ? () => onEdit(unit) : undefined}
-                onDelete={canEdit && onDelete && occupancy === 0 ? () => { onClose(); onDelete(unit); } : undefined}
-                canDelete={canEdit && occupancy === 0}
-              />
-            )}
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-colors"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-colors cursor-pointer"
+              title="Close panel"
             >
               <X size={15} />
             </button>
@@ -108,7 +102,7 @@ export default function ViewUnitDrawer({
                     {unit.type?.type_label || 'Standard Room'}
                   </span>
                   <span className={`px-2 py-0.5 text-[10px] font-black uppercase tracking-wide rounded-md border ${statusColor}`}>
-                    {statusLabel} ({percent}%)
+                    {isDisabled ? statusLabel : `${statusLabel} (${percent}%)`}
                   </span>
                 </div>
               </div>
@@ -235,7 +229,7 @@ export default function ViewUnitDrawer({
             Quick Actions
           </p>
           <div className="flex gap-2 flex-wrap">
-            {canManage && !isFull && (
+            {canManage && !isFull && !isDisabled && (
               <button
                 type="button"
                 onClick={() => onAssign(unit)}
@@ -255,17 +249,18 @@ export default function ViewUnitDrawer({
                 <span>Edit Unit</span>
               </button>
             )}
-            {canEdit && onDelete && occupancy === 0 && (
+            {canEdit && onDelete && (
               <button
                 type="button"
-                onClick={() => {
-                  onClose();
-                  onDelete(unit);
-                }}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-all"
+                onClick={() => onDelete(unit)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border transition-all ${
+                  isDisabled
+                    ? 'border-emerald-200 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                    : 'border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                }`}
               >
-                <Trash2 size={12} />
-                <span>Delete</span>
+                {isDisabled ? <CheckCircle2 size={12} /> : <Ban size={12} />}
+                <span>{isDisabled ? 'Enable Unit' : 'Disable Unit'}</span>
               </button>
             )}
           </div>

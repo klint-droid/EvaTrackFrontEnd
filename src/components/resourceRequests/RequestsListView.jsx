@@ -51,21 +51,9 @@ const formatTimeAgo = (dateString) => {
   return `${Math.floor(diff / 86400)}d ago`;
 };
 
-import ActionMenu from '../ui/ActionMenu';
-
-const STATUS_MENU_OPTIONS = [
-  { key: 'pending', label: 'Pending' },
-  { key: 'acknowledged', label: 'Acknowledged' },
-  { key: 'approved', label: 'Approved' },
-  { key: 'rejected', label: 'Rejected' },
-  { key: 'delivered', label: 'Delivered' },
-];
-
-export default function JiraListView({
+export default function RequestsListView({
   requests = [],
   loading = false,
-  canUpdateStatus = false,
-  handleStatusChange,
   handleDelete,
   getStatusClass,
   viewingRequest,
@@ -101,15 +89,15 @@ export default function JiraListView({
       {/* List Header */}
       <div className="grid grid-cols-12 gap-3 px-6 py-3.5 border-b border-slate-100 dark:border-slate-800 text-[11px] font-black uppercase tracking-wider text-slate-400 select-none bg-slate-50/70 dark:bg-slate-800/40">
         <div className="col-span-2 flex items-center gap-2">
-          <span>Ticket</span>
+          <span>Request ID</span>
         </div>
-        <div className="col-span-4">
+        <div className="col-span-3">
           <span>Resource Supply Item</span>
         </div>
         <div className="col-span-3">
           <span>Evacuation Center</span>
         </div>
-        <div className="col-span-1 text-center">
+        <div className="col-span-2 text-center">
           <span>Status</span>
         </div>
         <div className="col-span-2 text-right">
@@ -135,7 +123,7 @@ export default function JiraListView({
                 isSelected ? 'bg-blue-50/50 dark:bg-blue-950/30' : ''
               }`}
             >
-              {/* Ticket ID */}
+              {/* Request ID */}
               <div className="col-span-2 flex items-center gap-2">
                 <span className="font-mono text-xs font-black text-slate-700 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                   {shortId}
@@ -143,7 +131,7 @@ export default function JiraListView({
               </div>
 
               {/* Resource Summary & Quantity */}
-              <div className="col-span-4 flex items-center gap-3 min-w-0 pr-3">
+              <div className="col-span-3 flex items-center gap-3 min-w-0 pr-3">
                 <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center flex-shrink-0 border border-slate-200/60 dark:border-slate-700/60">
                   {resourceTheme.icon}
                 </div>
@@ -172,13 +160,13 @@ export default function JiraListView({
               </div>
 
               {/* Status Badge */}
-              <div className="col-span-1 flex justify-center">
-                <span className={`px-2.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border ${getStatusClass(statusKey)}`}>
+              <div className="col-span-2 flex justify-center">
+                <span className={`whitespace-nowrap px-2.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border ${getStatusClass(statusKey)}`}>
                   {statusKey.toUpperCase()}
                 </span>
               </div>
 
-              {/* Requester & Created Time & Actions */}
+              {/* Requester & Created Time */}
               <div className="col-span-2 flex items-center justify-end gap-2 text-right">
                 <div className="text-xs font-mono font-bold text-slate-400 dark:text-slate-400">
                   {formatTimeAgo(req.created_at)}
@@ -186,17 +174,6 @@ export default function JiraListView({
                 <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0 shadow-xs" title={`Requested by: ${req.requester?.name || 'Officer'}`}>
                   {initials}
                 </div>
-                <ActionMenu
-                  itemId={req.request_id}
-                  itemKey={req.request_id}
-                  currentStatus={statusKey}
-                  statusOptions={STATUS_MENU_OPTIONS}
-                  onView={() => setViewingRequest(req)}
-                  onStatusChange={canUpdateStatus && handleStatusChange ? (newSt) => handleStatusChange(req.request_id, newSt) : undefined}
-                  onDelete={handleDelete ? () => handleDelete(req.request_id) : undefined}
-                  canDelete={Boolean(handleDelete)}
-                  canChangeStatus={canUpdateStatus}
-                />
               </div>
             </div>
           );

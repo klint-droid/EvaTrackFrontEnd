@@ -90,6 +90,7 @@ export default function EvacuationDetail() {
         canManage,
         canAdmit,
         canEditUnits,
+        canDeleteRecord,
 
         // Mutation Handlers
         confirmDeleteUnit,
@@ -99,14 +100,9 @@ export default function EvacuationDetail() {
         fetchCenter,
     } = useEvacuationDetail();
 
-    // Keep open drawers synced with live query data
-    const activeViewingUnit = viewingUnit
-        ? units.find((u) => u.unit_id === viewingUnit.unit_id) ?? viewingUnit
-        : null;
-
-    const activeViewingHousehold = viewingHousehold
-        ? evacuatedHouseholds.find((r) => r.evacuation_id === viewingHousehold.evacuation_id) ?? viewingHousehold
-        : null;
+    // Drawers are derived directly from live query data inside useCenterUnits / useCenterHouseholds
+    const activeViewingUnit = viewingUnit;
+    const activeViewingHousehold = viewingHousehold;
 
     const hasOpenDrawer = Boolean(activeViewingUnit || activeViewingHousehold);
 
@@ -155,6 +151,19 @@ export default function EvacuationDetail() {
                     backUrl="/evacuation-centers"
                     backLabel="Back to Evacuation Centers"
                     onRetry={fetchCenter}
+                />
+            </div>
+        );
+    }
+
+    if (String(center.status || 'active').toLowerCase() === 'inactive') {
+        return (
+            <div className="max-w-6xl mx-auto p-4 sm:p-6">
+                <ResourceNotFound
+                    title="Evacuation Center Disabled"
+                    message={`${center.name || 'This evacuation center'} is currently disabled. Enable it from the Evacuation Centers list to access its details and manage operations.`}
+                    backUrl="/evacuation-centers"
+                    backLabel="Back to Evacuation Centers"
                 />
             </div>
         );
@@ -282,6 +291,7 @@ export default function EvacuationDetail() {
                         setHouseholdUnitFilter={setHouseholdUnitFilter}
                         canManage={canManage}
                         canAdmit={canAdmit}
+                        canDeleteRecord={canDeleteRecord}
                         onAdmit={() => navigate('/household-verification')}
                         viewingHousehold={activeViewingHousehold}
                         setViewingHousehold={(r) => {

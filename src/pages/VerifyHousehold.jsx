@@ -1,16 +1,17 @@
-import React from "react";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import React, { useState } from "react";
+import { AlertCircle, CheckCircle2, UserPlus } from "lucide-react";
 import RegistrySearch from "../components/verifyHousehold/RegistrySearch";
 import ManualEntry from "../components/verifyHousehold/ManualEntry";
 import QrScannerModal from "../components/verifyHousehold/QrScannerModal";
 import AdmissionModal from "../components/verifyHousehold/AdmissionModal";
 import { useVerifyHousehold } from "../hooks/useVerifyHousehold";
 import { TableLayout } from "../components/ui/TableLayout";
-import { TableTabs } from "../components/ui/TableTabs";
 
 export default function VerifyHousehold() {
+  const [manualModalOpen, setManualModalOpen] = useState(false);
+
   const {
-    tab, setTab,
+    setTab,
     query, setQuery,
     searchType, setSearchType,
     results,
@@ -45,21 +46,21 @@ export default function VerifyHousehold() {
     getActiveEvacuation,
   } = useVerifyHousehold();
 
-  const tabs = (
-    <TableTabs
-      tabs={[
-        { key: "admit", label: "Registry Admission (Search & QR)" },
-        { key: "manual", label: "On-Site Walk-In Registration" },
-      ]}
-      activeTab={tab}
-      onChange={setTab}
-    />
+  const headerActions = (
+    <button
+      type="button"
+      onClick={() => setManualModalOpen(true)}
+      className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 active:scale-[0.98] transition-all cursor-pointer"
+    >
+      <UserPlus size={15} />
+      <span>On-Site Registration</span>
+    </button>
   );
 
   return (
     <div className="w-full space-y-4 font-sans text-left animate-in fade-in duration-200">
       {/* Feedback Toast */}
-      {message && (
+      {message && !manualModalOpen && (
         <div
           className={`flex items-center gap-3 p-4 rounded-xl border animate-in zoom-in-95 duration-200 ${
             message.type === "error"
@@ -83,43 +84,43 @@ export default function VerifyHousehold() {
         title="Household Verification"
         badgeText="SafeTrack Integrated"
         subtitle="Search demographic registry, verify arriving households by QR pass, or register on-site walk-ins"
-        tabs={tabs}
+        actions={headerActions}
       >
-        {tab === "admit" && (
-          <RegistrySearch
-            query={query}
-            setQuery={setQuery}
-            searchType={searchType}
-            setSearchType={setSearchType}
-            handleSearch={handleSearch}
-            setQrModalOpen={setQrModalOpen}
-            loading={loading}
-            results={results}
-            records={records}
-            getHeadName={getHeadName}
-            handleVerify={handleVerify}
-          />
-        )}
-
-        {tab === "manual" && (
-          <ManualEntry
-            headName={headName}
-            setHeadName={setHeadName}
-            householdName={householdName}
-            setHouseholdName={setHouseholdName}
-            contactNumber={contactNumber}
-            setContactNumber={setContactNumber}
-            walkInMembers={walkInMembers}
-            addWalkInMember={addWalkInMember}
-            removeWalkInMember={removeWalkInMember}
-            updateWalkInMember={updateWalkInMember}
-            lookups={lookups}
-            calculateAge={calculateAge}
-            handleCreate={handleCreate}
-            loading={loading}
-          />
-        )}
+        <RegistrySearch
+          query={query}
+          setQuery={setQuery}
+          searchType={searchType}
+          setSearchType={setSearchType}
+          handleSearch={handleSearch}
+          setQrModalOpen={setQrModalOpen}
+          loading={loading}
+          results={results}
+          records={records}
+          getHeadName={getHeadName}
+          handleVerify={handleVerify}
+        />
       </TableLayout>
+
+      {/* On-Site Walk-In Registration Form Modal */}
+      <ManualEntry
+        isOpen={manualModalOpen && !assignmentModal}
+        onClose={() => setManualModalOpen(false)}
+        message={message}
+        headName={headName}
+        setHeadName={setHeadName}
+        householdName={householdName}
+        setHouseholdName={setHouseholdName}
+        contactNumber={contactNumber}
+        setContactNumber={setContactNumber}
+        walkInMembers={walkInMembers}
+        addWalkInMember={addWalkInMember}
+        removeWalkInMember={removeWalkInMember}
+        updateWalkInMember={updateWalkInMember}
+        lookups={lookups}
+        calculateAge={calculateAge}
+        handleCreate={handleCreate}
+        loading={loading}
+      />
 
       <QrScannerModal
         qrModalOpen={qrModalOpen}

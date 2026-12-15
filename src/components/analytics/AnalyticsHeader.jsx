@@ -1,5 +1,5 @@
 import React from "react";
-import { RefreshCw, Download, ChevronDown, FileSpreadsheet, FileText } from "lucide-react";
+import { RefreshCw, Download, ChevronDown, Braces, FileText } from "lucide-react";
 
 export default function AnalyticsHeader({
     isPersonnel,
@@ -47,37 +47,37 @@ export default function AnalyticsHeader({
                     {exportDropdown && (
                         <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl z-50 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
                             <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
-                                <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Select Report to Export</p>
+                                <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Select Report &amp; Format</p>
                             </div>
                             <div className="max-h-96 overflow-y-auto">
                                 {[
-                                    { key: "dromic", label: "DROMIC Master List", desc: "DSWD compliant evacuee profiling list", formats: ["csv", "pdf"] },
-                                    { key: "utilization", label: "Center Utilization & Capacity", desc: "Occupancy rates, available slots per center", formats: ["csv", "pdf"] }
+                                    { key: "dromic", label: "DROMIC Master List", desc: "DSWD compliant evacuee profiling list" },
+                                    { key: "demographics", label: "Demographic Summary", desc: "Population, gender, age & vulnerability breakdown" },
+                                    { key: "utilization", label: "Center Utilization & Capacity", desc: "Occupancy rates, available slots per center" },
+                                    { key: "vulnerable", label: "Vulnerable Groups List", desc: "PWD, seniors, children & pregnant evacuees" },
+                                    { key: "resources", label: "Resource Requests", desc: "Center supply and relief logistics requests" },
+                                    { key: "issues", label: "Center Issue Reports", desc: "Facility, health, safety & incident reports" },
                                 ].map((report) => (
-                                    <div key={report.key} className="p-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors flex flex-col gap-2">
-                                        <div>
+                                    <div key={report.key} className="p-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                        <div className="min-w-0 mb-2">
                                             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100">{report.label}</h4>
-                                            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">{report.desc}</p>
+                                            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-normal truncate">{report.desc}</p>
                                         </div>
-                                        <div className="flex gap-2">
-                                            {report.formats.includes("csv") && (
-                                                <button
-                                                    onClick={() => handleExport(report.key, "csv")}
-                                                    className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold rounded-md transition-all cursor-pointer"
-                                                >
-                                                    <FileSpreadsheet size={12} className="text-emerald-600" />
-                                                    CSV
-                                                </button>
-                                            )}
-                                            {report.formats.includes("pdf") && (
-                                                <button
-                                                    onClick={() => handleExport(report.key, "pdf")}
-                                                    className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold rounded-md transition-all cursor-pointer"
-                                                >
-                                                    <FileText size={12} className="text-rose-600" />
-                                                    PDF
-                                                </button>
-                                            )}
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                onClick={() => handleExport(report.key, "json")}
+                                                className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1 border border-blue-200 dark:border-blue-800/60 hover:border-blue-300 dark:hover:border-blue-700 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100/80 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-[11px] font-semibold rounded-md transition-all cursor-pointer"
+                                            >
+                                                <Braces size={12} className="text-blue-600 dark:text-blue-400" />
+                                                JSON
+                                            </button>
+                                            <button
+                                                onClick={() => handleExport(report.key, "pdf")}
+                                                className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold rounded-md transition-all cursor-pointer"
+                                            >
+                                                <FileText size={12} className="text-rose-600" />
+                                                PDF
+                                            </button>
                                         </div>
                                     </div>
                                 ))}

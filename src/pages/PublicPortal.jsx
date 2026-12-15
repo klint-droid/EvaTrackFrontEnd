@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline } from "react-leaflet";
 import L from "leaflet";
-import API from "../api";
 import { useAlert } from "../context/AlertContext";
+import { usePublicCentersQuery } from "../hooks/usePublicEvacuationFeed";
 
 // 🎨 Status-Colored Custom SVG Pins
 const createStatusIcon = (colorHex) => {
@@ -108,6 +108,10 @@ const formatDuration = (seconds) => {
 // 🗺️ Dynamic Map Bounding Box Updater (frames the entire OSRM road path)
 const MapUpdater = ({ primaryRoute, altRoute, userLocation, selectedCenter, alternativeCenter }) => {
   const map = useMap();
+  const selectedKey = selectedCenter?.id ? `${selectedCenter.id}:${selectedCenter.lat}:${selectedCenter.lng}` : "";
+  const altKey = alternativeCenter?.id ? `${alternativeCenter.id}:${alternativeCenter.lat}:${alternativeCenter.lng}` : "";
+  const userKey = userLocation ? `${userLocation.lat}:${userLocation.lng}` : "";
+
   useEffect(() => {
     const points = [];
     if (primaryRoute && primaryRoute.length > 0) {
@@ -129,22 +133,51 @@ const MapUpdater = ({ primaryRoute, altRoute, userLocation, selectedCenter, alte
     } else if (points.length === 1) {
       map.flyTo(points[0], 15, { animate: true, duration: 1.5 });
     }
-  }, [primaryRoute, altRoute, userLocation, selectedCenter, alternativeCenter, map]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primaryRoute, altRoute, userKey, selectedKey, altKey, map]);
   return null;
 };
 
 const PublicPortal = () => {
   const { showAlert } = useAlert();
-  const [centers, setCenters] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-  
+
+  // Silent 5-second React Query polling for live shelter occupancy
+  const { data: publicCentersData, isLoading: isCentersLoading } = usePublicCentersQuery();
+
+  const centers = useMemo(() => {
+    const raw = publicCentersData?.centers || [];
+    return raw.map((c) => ({
+      id: c.evacuation_center_id,
+      name: c.name,
+      address: c.osm_address || "No address specified",
+      lat: parseFloat(c.latitude) || 10.3157,
+      lng: parseFloat(c.longitude) || 123.8854,
+      capacity: parseInt(c.capacity) || 100,
+      occupied: parseInt(c.current_occupancy) || 0,
+      services: ["Food", "Water", "First Aid"],
+    }));
+  }, [publicCentersData]);
+
+  const isLoading = isCentersLoading && !publicCentersData;
+  const centersRef = useRef(centers);
+  centersRef.current = centers;
+
   // Geolocation & Routing States
   const [userLocation, setUserLocation] = useState(null);
   const [isLocating, setIsLocating] = useState(false);
-  const [selectedCenter, setSelectedCenter] = useState(null);
+  const [selectedCenterId, setSelectedCenterId] = useState(null);
   const [alternativeCenter, setAlternativeCenter] = useState(null);
   const [travelMode, setTravelMode] = useState("driving"); // "driving" or "walking"
+
+  const selectedCenter = useMemo(() => {
+    if (centers.length === 0) return null;
+    return centers.find((c) => c.id === selectedCenterId) || centers[0];
+  }, [centers, selectedCenterId]);
+
+  const setSelectedCenter = (center) => {
+    setSelectedCenterId(center?.id ?? null);
+  };
 
   // OSRM Real Road Routes & KPI Metrics
   const [primaryRoute, setPrimaryRoute] = useState([]);
@@ -154,35 +187,6 @@ const PublicPortal = () => {
 
   // Default General Fallback Coordinates
   const defaultCenter = [10.3157, 123.8854];
-
-  // 🔌 Fetch Centers from Public API
-  const fetchPublicCenters = async () => {
-    setIsLoading(true);
-    try {
-      const res = await API.get("/api/public/evacuation-centers");
-      if (res.data && res.data.centers) {
-        const transformed = res.data.centers.map((c) => ({
-          id: c.evacuation_center_id,
-          name: c.name,
-          address: c.osm_address || "No address specified",
-          lat: parseFloat(c.latitude) || 10.3157,
-          lng: parseFloat(c.longitude) || 123.8854,
-          capacity: parseInt(c.capacity) || 100,
-          occupied: parseInt(c.current_occupancy) || 0,
-          services: ["Food", "Water", "First Aid"],
-        }));
-        setCenters(transformed);
-        
-        if (transformed.length > 0) {
-          setSelectedCenter(transformed[0]);
-        }
-      }
-    } catch (err) {
-      console.error("Failed to fetch centers", err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   // 📍 Request Geolocation Coordinates
   const requestUserLocation = () => {
@@ -213,10 +217,11 @@ const PublicPortal = () => {
         setIsLocating(false);
 
         // Auto-select the nearest available center for immediate routing
-        if (centers.length > 0) {
-          let nearestCenter = centers[0];
+        const currentCenters = centersRef.current;
+        if (currentCenters.length > 0) {
+          let nearestCenter = currentCenters[0];
           let minDist = Infinity;
-          centers.forEach((c) => {
+          currentCenters.forEach((c) => {
             const dist = getDistance(coords.lat, coords.lng, c.lat, c.lng);
             if (dist < minDist) {
               minDist = dist;
@@ -261,7 +266,6 @@ const PublicPortal = () => {
   };
 
   useEffect(() => {
-    fetchPublicCenters();
     requestUserLocation(); // System asks user for location upon clicking find evacuation (mounting)
   }, []);
 
@@ -306,7 +310,15 @@ const PublicPortal = () => {
     }
   }, [selectedCenter, centers, userLocation, isOverloaded]);
 
-  // Fetch OSRM / Mapbox Road Coordinate Sequences
+  // Fetch OSRM / Mapbox Road Coordinate Sequences (keyed on coordinates & IDs so 5s occupancy polls don't re-fetch OSRM)
+  const routeDepsKey = [
+    userLocation ? `${userLocation.lat}:${userLocation.lng}` : "",
+    selectedCenter ? `${selectedCenter.id}:${selectedCenter.lat}:${selectedCenter.lng}` : "",
+    alternativeCenter ? `${alternativeCenter.id}:${alternativeCenter.lat}:${alternativeCenter.lng}` : "",
+    isOverloaded ? "1" : "0",
+    travelMode,
+  ].join("|");
+
   useEffect(() => {
     const updateRoadRoutes = async () => {
       if (!userLocation || !isRealCenter) {
@@ -338,7 +350,8 @@ const PublicPortal = () => {
     };
 
     updateRoadRoutes();
-  }, [userLocation, selectedCenter, alternativeCenter, isOverloaded, isRealCenter, travelMode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeDepsKey]);
 
   const filteredCenters = centers.filter((center) =>
     center.name.toLowerCase().includes(searchQuery.toLowerCase()) ||

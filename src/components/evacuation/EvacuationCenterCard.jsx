@@ -1,5 +1,5 @@
 import React from "react";
-import { Home, MapPin, Users, DoorOpen, ChevronRight } from "lucide-react";
+import { Home, MapPin, Users, DoorOpen, ChevronRight, Lock } from "lucide-react";
 import { RowMenu } from "../../ui/Table";
 
 export default function EvacuationCenterCard({
@@ -11,12 +11,13 @@ export default function EvacuationCenterCard({
   canEdit,
   canDelete,
   onEdit,
-  onDelete,
+  onToggleStatus,
   onAssignPersonnel,
 }) {
   const current = Number(center.current_occupancy) || 0;
   const max = Number(center.capacity) || 0;
   const percent = max ? Math.min(100, Math.round((current / max) * 100)) : 0;
+  const isDisabled = String(center.status || "active").toLowerCase() === "inactive";
 
   // Status styling
   let statusBadge = {
@@ -24,7 +25,13 @@ export default function EvacuationCenterCard({
     color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
     barColor: "bg-emerald-500",
   };
-  if (percent >= 90) {
+  if (isDisabled) {
+    statusBadge = {
+      label: "Disabled",
+      color: "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30",
+      barColor: "bg-slate-400",
+    };
+  } else if (percent >= 90) {
     statusBadge = {
       label: "Full / Critical",
       color: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
@@ -47,13 +54,16 @@ export default function EvacuationCenterCard({
   return (
     <div
       onMouseEnter={() => onFocus && onFocus(center.evacuation_center_id)}
-      onClick={() => onNavigate && onNavigate(center.evacuation_center_id)}
-      className={`group relative rounded-2xl border transition-all duration-200 p-4 bg-white dark:bg-slate-900 cursor-pointer text-left ${
-        isFocused
-          ? "border-blue-500 ring-2 ring-blue-500/20 shadow-lg shadow-blue-500/5 -translate-y-0.5"
+      onClick={() => !isDisabled && onNavigate && onNavigate(center.evacuation_center_id)}
+      title={isDisabled ? "This evacuation center is disabled. Enable it to view details." : undefined}
+      className={`group relative rounded-2xl border transition-all duration-200 p-4 bg-white dark:bg-slate-900 text-left ${
+        isDisabled
+          ? "cursor-not-allowed opacity-75 border-slate-200/80 dark:border-slate-800"
+          : isFocused
+          ? "cursor-pointer border-blue-500 ring-2 ring-blue-500/20 shadow-lg shadow-blue-500/5 -translate-y-0.5"
           : isAssigned
-          ? "border-blue-300 dark:border-blue-900/50 shadow-sm hover:border-blue-400 hover:shadow-md"
-          : "border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md"
+          ? "cursor-pointer border-blue-300 dark:border-blue-900/50 shadow-sm hover:border-blue-400 hover:shadow-md"
+          : "cursor-pointer border-slate-200/80 dark:border-slate-800 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md"
       }`}
     >
       {/* Top row: Icon, Name, Badges & Context Menu */}
@@ -80,6 +90,12 @@ export default function EvacuationCenterCard({
                   My Station
                 </span>
               )}
+
+              {isDisabled && (
+                <span className="px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                  Disabled
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
@@ -94,14 +110,22 @@ export default function EvacuationCenterCard({
         {/* Row menu for actions */}
         <div onClick={(e) => e.stopPropagation()} className="flex-shrink-0">
           <RowMenu
-            onView={() => onNavigate && onNavigate(center.evacuation_center_id)}
+            onView={!isDisabled && onNavigate ? () => onNavigate(center.evacuation_center_id) : undefined}
             actions={[
-              ...(canEdit && onAssignPersonnel
+              ...(!isDisabled && canEdit && onAssignPersonnel
                 ? [{ label: "Assign Personnel", onClick: () => onAssignPersonnel(center) }]
                 : []),
+              ...(canDelete && onToggleStatus
+                ? [
+                    {
+                      label: isDisabled ? "Enable Center" : "Disable Center",
+                      danger: !isDisabled,
+                      onClick: () => onToggleStatus(center),
+                    },
+                  ]
+                : []),
             ]}
-            onEdit={canEdit && onEdit ? () => onEdit(center) : undefined}
-            onDelete={canDelete && onDelete ? () => onDelete(center) : undefined}
+            onEdit={!isDisabled && canEdit && onEdit ? () => onEdit(center) : undefined}
           />
         </div>
       </div>
@@ -156,9 +180,15 @@ export default function EvacuationCenterCard({
         <span className="text-[10px] text-slate-400">
           {hasCoordinates ? "📍 GPS Coordinates Pinned" : "⚠️ No GPS Coordinates"}
         </span>
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
-          Manage Station <ChevronRight size={13} />
-        </span>
+        {isDisabled ? (
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+            <Lock size={11} /> Disabled
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
+            Manage Station <ChevronRight size={13} />
+          </span>
+        )}
       </div>
     </div>
   );

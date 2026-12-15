@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   X, User, Phone, Mail, MapPin, Shield, Hash,
-  Building2, Edit3, Trash2, CheckCircle2, Loader2, Clock, Sparkles
+  Building2, Edit3, Archive, RotateCcw, CheckCircle2, Loader2, Clock
 } from "lucide-react";
-import ActionMenu from "../ui/ActionMenu";
 
 /* ── Small labelled field (matches Issue Reports ViewDetailsModal) ── */
 function Field({ label, icon: Icon, children }) {
@@ -36,25 +35,27 @@ export default function UserDetailsDrawer({
   onClose,
   canEdit,
   canDelete,
+  canRestore,
   canAssign,
   onEdit,
   onDelete,
+  onRestore,
   triggerAssignCenter,
   assigningUserId,
   assignConfirmOpen,
   getRoleLabel,
   formatPhone,
 }) {
-  const [localCenterId, setLocalCenterId] = useState("");
-
-  // Keep local select in sync when the user prop changes or when the confirm modal closes
-  useEffect(() => {
-    if (user && !assignConfirmOpen) {
-      setLocalCenterId(String(user.assigned_center_id ?? ""));
-    }
-  }, [user, assignConfirmOpen]);
+  const [pendingCenter, setPendingCenter] = useState(null);
 
   if (!user) return null;
+
+  // Derive select value from live user prop; only show pending pick while confirm dialog is open
+  const serverCenterId = String(user.assigned_center_id ?? "");
+  const localCenterId =
+    assignConfirmOpen && pendingCenter && String(pendingCenter.userId) === String(user.user_id)
+      ? pendingCenter.centerId
+      : serverCenterId;
 
   const displayName =
     user.first_name && user.last_name
@@ -69,9 +70,11 @@ export default function UserDetailsDrawer({
     (c) => String(c.evacuation_center_id) === String(user.assigned_center_id)
   );
 
-  const allowEdit = Boolean(canEdit && canEdit(user));
-  const allowDelete = Boolean(canDelete && canDelete(user));
-  const allowAssign = Boolean(canAssign && canAssign(user));
+  const isArchived = Boolean(user.is_archived);
+  const allowEdit = Boolean(!isArchived && canEdit && canEdit(user));
+  const allowDelete = Boolean(!isArchived && canDelete && canDelete(user));
+  const allowRestore = Boolean(isArchived && canRestore && canRestore(user));
+  const allowAssign = Boolean(!isArchived && canAssign && canAssign(user));
 
   return (
     <>
@@ -81,7 +84,7 @@ export default function UserDetailsDrawer({
         onClick={onClose}
       />
 
-      {/* Jira-Style Inline Right Detail Panel (matches Issue Reports ViewDetailsModal) */}
+      {/* Inline Right Detail Panel */}
       <aside className="fixed inset-x-0 top-14 bottom-0 z-40 md:sticky md:top-0 md:inset-auto md:h-[calc(100vh-3.5rem)] w-full md:w-[350px] xl:w-[400px] shrink-0 bg-white dark:bg-[#0f1623] border-l border-slate-200 dark:border-[#1e2a3d] shadow-xl md:shadow-none flex flex-col animate-in slide-in-from-right duration-200 overflow-hidden">
 
         {/* ── Drawer Top Bar ── */}
@@ -94,25 +97,11 @@ export default function UserDetailsDrawer({
             </span>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {allowEdit && (
-              <button
-                type="button"
-                onClick={() => onEdit(user)}
-                className="px-2 py-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-md transition-colors"
-              >
-                Edit
-              </button>
-            )}
-            {(allowEdit || allowDelete) && (
-              <ActionMenu
-                onEdit={allowEdit ? () => onEdit(user) : undefined}
-                onDelete={allowDelete ? () => { onClose(); onDelete(user.user_id); } : undefined}
-                canDelete={allowDelete}
-              />
-            )}
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-colors"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1e2a3d] transition-colors cursor-pointer"
+              title="Close panel"
             >
               <X size={15} />
             </button>
@@ -146,7 +135,13 @@ export default function UserDetailsDrawer({
                     {getRoleLabel(user.role)}
                   </span>
 
-                  {user.role === "evac_personnel" && (
+                  {isArchived && (
+                    <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wide rounded-md border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-400/40">
+                      Archived
+                    </span>
+                  )}
+
+                  {!isArchived && user.role === "evac_personnel" && (
                     <span
                       className={`px-2 py-0.5 text-[10px] font-black uppercase tracking-wide rounded-md border ${
                         assignedCenter
@@ -233,7 +228,7 @@ export default function UserDetailsDrawer({
                       onChange={(e) => {
                         const newVal = e.target.value;
                         if (newVal === String(user.assigned_center_id ?? "")) return;
-                        setLocalCenterId(newVal);
+                        setPendingCenter({ userId: user.user_id, centerId: newVal });
                         triggerAssignCenter(user.user_id, newVal);
                       }}
                       className="w-full px-3 py-2 text-xs font-semibold rounded-lg bg-slate-50 dark:bg-[#1e2a3d] border border-slate-200 dark:border-[#263047] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-500 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
@@ -321,7 +316,7 @@ export default function UserDetailsDrawer({
         </div>
 
         {/* ── Drawer Footer Actions ── */}
-        {(allowEdit || allowDelete) && (
+        {(allowEdit || allowDelete || allowRestore) && (
           <div className="px-5 py-3.5 border-t border-slate-100 dark:border-[#1e2a3d] bg-slate-50/80 dark:bg-[#141b29]/80 backdrop-blur-sm">
             <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
               Quick Actions
@@ -331,7 +326,7 @@ export default function UserDetailsDrawer({
                 <button
                   type="button"
                   onClick={() => onEdit(user)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-xs"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-xs cursor-pointer"
                 >
                   <Edit3 size={12} /> Edit Personnel
                 </button>
@@ -340,9 +335,18 @@ export default function UserDetailsDrawer({
                 <button
                   type="button"
                   onClick={() => { onClose(); onDelete(user.user_id); }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-all"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-amber-300 dark:border-amber-800/60 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-all cursor-pointer"
                 >
-                  <Trash2 size={12} /> Delete
+                  <Archive size={12} /> Archive
+                </button>
+              )}
+              {allowRestore && (
+                <button
+                  type="button"
+                  onClick={() => { onClose(); onRestore(user.user_id); }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-xs cursor-pointer"
+                >
+                  <RotateCcw size={12} /> Restore Account
                 </button>
               )}
             </div>
