@@ -21,7 +21,11 @@ const getSeverityKey = (report) => {
   return (severity || '').toLowerCase();
 };
 
-export default function IssuesTriageSummary({ reports = [] }) {
+export default function IssuesTriageSummary({
+  reports = [],
+  activeStatus = 'all',
+  onSelectStatus,
+}) {
   const stats = useMemo(() => {
     let open = 0;
     let inProgress = 0;
@@ -49,46 +53,56 @@ export default function IssuesTriageSummary({ reports = [] }) {
   const tiles = [
     {
       key: 'open',
+      filterKey: 'open',
       label: 'Open',
       value: stats.open,
       icon: AlertTriangle,
       ring: 'border-amber-200 dark:border-amber-800/60',
+      activeRing: 'ring-2 ring-amber-500 border-amber-500',
       tile: 'bg-amber-50/70 dark:bg-amber-950/40',
       text: 'text-amber-600 dark:text-amber-400',
     },
     {
       key: 'inProgress',
+      filterKey: 'in_progress',
       label: 'In Progress',
       value: stats.inProgress,
       icon: Clock,
       ring: 'border-blue-200 dark:border-blue-800/60',
+      activeRing: 'ring-2 ring-blue-500 border-blue-500',
       tile: 'bg-blue-50/70 dark:bg-blue-950/40',
       text: 'text-blue-600 dark:text-blue-400',
     },
     {
       key: 'resolved',
+      filterKey: 'resolved',
       label: 'Resolved',
       value: stats.resolved,
       icon: CheckCircle2,
       ring: 'border-emerald-200 dark:border-emerald-800/60',
+      activeRing: 'ring-2 ring-emerald-500 border-emerald-500',
       tile: 'bg-emerald-50/70 dark:bg-emerald-950/40',
       text: 'text-emerald-600 dark:text-emerald-400',
     },
     {
       key: 'closed',
+      filterKey: 'closed',
       label: 'Closed',
       value: stats.closed,
       icon: ShieldCheck,
       ring: 'border-slate-200 dark:border-slate-700',
+      activeRing: 'ring-2 ring-slate-500 border-slate-500',
       tile: 'bg-slate-50 dark:bg-slate-800/50',
       text: 'text-slate-600 dark:text-slate-300',
     },
     {
       key: 'critical',
+      filterKey: null,
       label: 'Critical',
       value: stats.critical,
       icon: AlertOctagon,
       ring: 'border-rose-200 dark:border-rose-800/60',
+      activeRing: '',
       tile: 'bg-rose-50/70 dark:bg-rose-950/40',
       text: 'text-rose-600 dark:text-rose-400',
     },
@@ -106,11 +120,16 @@ export default function IssuesTriageSummary({ reports = [] }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {tiles.map((tile) => {
           const Icon = tile.icon;
-          return (
-            <div
-              key={tile.key}
-              className={`flex items-center gap-3 rounded-xl border ${tile.ring} ${tile.tile} px-3.5 py-3`}
-            >
+          const isInteractive = Boolean(tile.filterKey && onSelectStatus);
+          const isActive = Boolean(tile.filterKey && activeStatus === tile.filterKey);
+          const tileClassName = `flex items-center gap-3 rounded-xl border ${
+            isActive ? tile.activeRing : tile.ring
+          } ${tile.tile} px-3.5 py-3 text-left transition-all ${
+            isInteractive ? 'cursor-pointer hover:scale-[1.01]' : ''
+          }`;
+
+          const content = (
+            <>
               <Icon size={18} className={`${tile.text} flex-shrink-0`} />
               <div className="min-w-0">
                 <p className={`text-xl font-black leading-none ${tile.text}`}>{tile.value}</p>
@@ -118,6 +137,26 @@ export default function IssuesTriageSummary({ reports = [] }) {
                   {tile.label}
                 </p>
               </div>
+            </>
+          );
+
+          if (isInteractive) {
+            return (
+              <button
+                key={tile.key}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => onSelectStatus(tile.filterKey)}
+                className={tileClassName}
+              >
+                {content}
+              </button>
+            );
+          }
+
+          return (
+            <div key={tile.key} className={tileClassName}>
+              {content}
             </div>
           );
         })}

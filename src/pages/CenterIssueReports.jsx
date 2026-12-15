@@ -50,6 +50,7 @@ export default function CenterIssueReports() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [centerOpen, setCenterOpen] = useState(false);
   const [selectedUserFilter, setSelectedUserFilter] = useState('all');
+  const [triageStatusFilter, setTriageStatusFilter] = useState('all');
   const filterRef = useRef(null);
   const centerRef = useRef(null);
 
@@ -141,7 +142,14 @@ export default function CenterIssueReports() {
     return true;
   });
 
-  const totalEntries = filteredReports.length;
+  const visibleReports = triageStatusFilter === 'all'
+    ? filteredReports
+    : filteredReports.filter((rep) => {
+        const statusKey = typeof rep.status === 'object' ? rep.status?.status_key : rep.status;
+        return (statusKey || 'open').toLowerCase() === triageStatusFilter;
+      });
+
+  const totalEntries = visibleReports.length;
 
   const getSeverityClass = (severity) => {
     switch (severity) {
@@ -409,13 +417,14 @@ export default function CenterIssueReports() {
           )}
 
           {/* Active filter badge */}
-          {(quickFilter !== 'all' || selectedUserFilter !== 'all' || selectedCenterFilter !== 'all') && (
+          {(quickFilter !== 'all' || selectedUserFilter !== 'all' || selectedCenterFilter !== 'all' || triageStatusFilter !== 'all') && (
             <button
               type="button"
               onClick={() => { 
                 setQuickFilter('all'); 
                 setSelectedUserFilter('all'); 
                 setSelectedCenterFilter('all'); 
+                setTriageStatusFilter('all');
                 setSearch(''); 
               }}
               className="h-8 inline-flex items-center gap-1 px-2.5 text-xs font-bold rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 transition-all"
@@ -428,13 +437,19 @@ export default function CenterIssueReports() {
       </div>
 
       {/* ─── Triage Summary Insight Bar ─── */}
-      <IssuesTriageSummary reports={filteredReports} />
+      <IssuesTriageSummary
+        reports={filteredReports}
+        activeStatus={triageStatusFilter}
+        onSelectStatus={(statusKey) =>
+          setTriageStatusFilter((prev) => (prev === statusKey ? 'all' : statusKey))
+        }
+      />
 
       {/* ─── MAIN CONTENT VIEW (KANBAN BOARD OR LIST) ─── */}
       {viewMode === 'kanban' ? (
         <div className="animate-in fade-in duration-200">
           <IssuesKanbanBoard
-            reports={filteredReports}
+            reports={visibleReports}
             loading={loading}
             canUpdateStatus={canUpdateStatus}
             canCreate={canCreate}
@@ -449,7 +464,7 @@ export default function CenterIssueReports() {
       ) : (
         <div className="animate-in fade-in duration-200">
           <IssuesListView
-            reports={filteredReports}
+            reports={visibleReports}
             loading={loading}
             canUpdateStatus={canUpdateStatus}
             handleStatusChange={handleStatusChange}
