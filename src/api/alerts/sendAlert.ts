@@ -21,6 +21,7 @@ export interface SmsDeliveryMeta {
     max_retries?: number;
     manual_retries?: number;
     sent_count?: number;
+    pending_count?: number;
     failed_count?: number;
     last_error?: string | null;
     failed_at?: string | null;

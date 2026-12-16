@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
     Bell, Plus, Eye, Trash2, Clock, RefreshCw,
@@ -86,16 +87,21 @@ const formatRecurrence = (alert) => {
 
 export default function EvacuationAlerts() {
     const queryClient = useQueryClient();
+    const [searchParams, setSearchParams] = useSearchParams();
     const [alerts, setAlerts] = useState(alertsCache?.alerts || []);
     const [pagination, setPagination] = useState(alertsCache?.pagination || {});
-    const [activeTab, setActiveTab] = useState(alertsCache?.activeTab || 'all');
+    const [activeTab, setActiveTab] = useState(() => {
+        const tabParam = searchParams.get('tab');
+        if (tabParam === 'failed' || tabParam === 'delivered' || tabParam === 'all') return tabParam;
+        return alertsCache?.activeTab || 'all';
+    });
     const [allTotal, setAllTotal] = useState(alertsCache?.allTotal ?? 0);
     const [deliveredTotal, setDeliveredTotal] = useState(alertsCache?.deliveredTotal ?? 0);
     const [failedTotal, setFailedTotal] = useState(alertsCache?.failedTotal ?? 0);
     const [retryingId, setRetryingId] = useState(null);
     const [loading, setLoading] = useState(!alertsCache);
     const [createModal, setCreateModal] = useState(false);
-    const [detailId, setDetailId] = useState(null);
+    const [detailId, setDetailId] = useState(() => searchParams.get('notif') || null);
     const [events, setEvents] = useState(alertsCache?.events || []);
     const [selectedEvent, setSelectedEvent] = useState(alertsCache?.selectedEvent || '');
     const { showAlert, showConfirm } = useAlert();
@@ -108,8 +114,8 @@ export default function EvacuationAlerts() {
 
     const canCreate = can('alerts:create');
 
-    const fetchAlerts = async (page = 1, forceLoading = false, tabOverride = activeTab) => {
-        if (!alertsCache || forceLoading) {
+    const fetchAlerts = async (page = 1, forceLoading = false, tabOverride = activeTab, silent = false) => {
+        if (!silent && (!alertsCache || forceLoading)) {
             setLoading(true);
         }
         try {
@@ -150,9 +156,27 @@ export default function EvacuationAlerts() {
         } catch (err) {
             console.error(err);
         } finally {
-            setLoading(false);
+            if (!silent) {
+                setLoading(false);
+            }
         }
     };
+
+    // React to bell notification deep-links (?tab=failed&notif=49)
+    useEffect(() => {
+        const tabParam = searchParams.get('tab');
+        const notifParam = searchParams.get('notif');
+        if (tabParam && ['all', 'delivered', 'failed'].includes(tabParam) && tabParam !== activeTab) {
+            setActiveTab(tabParam);
+        }
+        if (notifParam) {
+            setDetailId(notifParam);
+            const next = new URLSearchParams(searchParams);
+            next.delete('notif');
+            next.delete('tab');
+            setSearchParams(next, { replace: true });
+        }
+    }, [searchParams]);
 
     useEffect(() => {
         if (!alertsCache?.events?.length) {
@@ -175,6 +199,20 @@ export default function EvacuationAlerts() {
         }
     }, [selectedEvent, activeTab]);
 
+    // Silently auto-poll every 5 seconds while any SMS alert on screen is still 'pending' (Sending...)
+    // so the main table flips automatically to Delivered / Partially Delivered / Failed without manual refresh
+    const hasPendingAlerts = alerts.some(
+        (a) => a.status === 'pending' || (a.pending_logs_count || 0) > 0 || (a.sms_delivery?.pending_count || 0) > 0
+    );
+
+    useEffect(() => {
+        if (!hasPendingAlerts) return undefined;
+        const timer = setInterval(() => {
+            fetchAlerts(pagination.current_page || 1, false, activeTab, true);
+        }, 5000);
+        return () => clearInterval(timer);
+    }, [hasPendingAlerts, pagination.current_page, activeTab, selectedEvent]);
+
     const handleRetry = async (id) => {
         if (retryingId) return;
         setRetryingId(id);
@@ -183,7 +221,13 @@ export default function EvacuationAlerts() {
             alertsCache = null;
             queryClient.invalidateQueries({ queryKey: ['alertDetail', id] });
             const retryNum = res.retry_count ?? res.sms_delivery?.manual_retries;
-            if (res.status === 'sent') {
+            if (res.status === 'pending') {
+                showAlert(
+                    res.message || `Retry${retryNum ? ` #${retryNum}` : ''} queued on SMS gateway. Tracking live delivery...`,
+                    'SMS Retry Queued',
+                    'info'
+                );
+            } else if (res.status === 'sent') {
                 showAlert(
                     res.message || `Retry${retryNum ? ` #${retryNum}` : ''} succeeded! SMS alert delivered.`,
                     'SMS Delivered',
@@ -504,12 +548,28 @@ export default function EvacuationAlerts() {
                                                     Scheduled
                                                 </span>
                                             )}
-                                            {alert.status === 'pending' && (
-                                                <span className="flex items-center gap-1.5 text-xs font-semibold text-blue-600">
-                                                    <Play size={14} className="fill-blue-600" />
-                                                    Sending...
-                                                </span>
-                                            )}
+                                            {alert.status === 'pending' && (() => {
+                                                const sentCount = alert.sms_delivery?.sent_count ?? alert.sent_logs_count ?? 0;
+                                                const failedCount = alert.sms_delivery?.failed_count ?? alert.failed_logs_count ?? 0;
+                                                const pendingCount = alert.sms_delivery?.pending_count ?? alert.pending_logs_count ?? 0;
+                                                const totalCount = (sentCount + failedCount + pendingCount) || alert.recipients_count || 0;
+                                                return (
+                                                    <div className="space-y-0.5">
+                                                        <span className="flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400">
+                                                            <RefreshCw size={13} className="animate-spin" />
+                                                            Sending...
+                                                        </span>
+                                                        {totalCount > 0 && (
+                                                            <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                                                                {sentCount}/{totalCount} confirmed
+                                                                {failedCount > 0 ? (
+                                                                    <> · <span className="text-rose-600 dark:text-rose-400">{failedCount} failed</span></>
+                                                                ) : null}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })()}
                                             {alert.status === 'failed' && (() => {
                                                 const failedRecipients = alert.sms_delivery?.failed_count ?? alert.failed_logs_count ?? 0;
                                                 const friendlyErr = alert.sms_delivery?.last_error
@@ -636,6 +696,9 @@ export default function EvacuationAlerts() {
                         const failedResults = Array.isArray(results)
                             ? results.filter((r) => r?.status === 'failed')
                             : [];
+                        const pendingResults = Array.isArray(results)
+                            ? results.filter((r) => r?.status === 'pending')
+                            : [];
                         if (failedResults.length > 0) {
                             showAlert(
                                 failedResults[0]?.message ||
@@ -645,6 +708,15 @@ export default function EvacuationAlerts() {
                             );
                             setActiveTab('failed');
                             fetchAlerts(1, true, 'failed');
+                        } else if (pendingResults.length > 0) {
+                            showAlert(
+                                pendingResults[0]?.message ||
+                                    'SMS alert queued on gateway. Tracking live per-household delivery...',
+                                'Alert Queued (Sending)',
+                                'info'
+                            );
+                            setActiveTab('all');
+                            fetchAlerts(1, true, 'all');
                         } else {
                             showAlert('Emergency broadcast alert dispatched successfully.', 'Alert Sent', 'success');
                             fetchAlerts(1, true, activeTab);

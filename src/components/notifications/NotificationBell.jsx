@@ -114,6 +114,9 @@ export default function NotificationBell() {
         setIsOpen(false);
         if (notif.data?.link) {
             navigate(notif.data.link);
+        } else if (notif.type === 'sms_delivery_failed' || notif.data?.notif_id) {
+            const notifParam = notif.data?.notif_id ? `&notif=${encodeURIComponent(notif.data.notif_id)}` : '';
+            navigate(`/evacuation-alerts?tab=failed${notifParam}`);
         } else if (notif.data?.request_id) {
             navigate('/resource-requests');
         } else if (notif.data?.report_id) {
@@ -131,6 +134,7 @@ export default function NotificationBell() {
                         <AtSign size={16} />
                     </div>
                 );
+            case 'sms_delivery_failed':
             case 'center_issue_created':
                 return (
                     <div className="w-8 h-8 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center flex-shrink-0">

@@ -146,6 +146,7 @@ export default function AlertDetailModal({
         refetchInterval: (query) => {
             const d = query.state.data;
             if (!d || !['sms', 'both'].includes(d.channel)) return false;
+            if (d.status === 'pending') return 5000;
             const hasInFlightSms = Array.isArray(d.logs) && d.logs.some((l) => {
                 const ch = typeof l.channel === 'object' ? l.channel?.channel_key : l.channel;
                 const st = typeof l.status === 'object' ? l.status?.status_key : l.status;
@@ -181,7 +182,8 @@ export default function AlertDetailModal({
     // Delivery stats
     const logStats = alert?.logs ? {
         sent: alert.logs.filter(l => ['sent', 'delivered'].includes(getLogStatus(l))).length,
-        failed: alert.logs.filter(l => !['sent', 'delivered'].includes(getLogStatus(l))).length,
+        pending: alert.logs.filter(l => getLogStatus(l) === 'pending').length,
+        failed: alert.logs.filter(l => getLogStatus(l) === 'failed').length,
         total: alert.logs.length,
     } : null;
 
@@ -513,6 +515,11 @@ export default function AlertDetailModal({
                                                 <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                                                     <CheckCircle2 size={11} /> {logStats?.sent || 0} sent
                                                 </span>
+                                                {(logStats?.pending || 0) > 0 && (
+                                                    <span className="text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                                                        <RefreshCw size={10} className="animate-spin" /> {logStats.pending} sending
+                                                    </span>
+                                                )}
                                                 {(logStats?.failed || 0) > 0 && (
                                                     <span className="text-rose-500 flex items-center gap-1">
                                                         <XCircle size={11} /> {logStats.failed} failed
@@ -525,7 +532,11 @@ export default function AlertDetailModal({
                                         <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                                             <div
                                                 className={`h-full rounded-full transition-all duration-700 ${
-                                                    (logStats?.failed || 0) > 0 ? 'bg-amber-500' : 'bg-emerald-500'
+                                                    (logStats?.failed || 0) > 0
+                                                        ? 'bg-amber-500'
+                                                        : (logStats?.pending || 0) > 0
+                                                            ? 'bg-blue-500'
+                                                            : 'bg-emerald-500'
                                                 }`}
                                                 style={{ width: `${Math.round(((logStats?.sent || 0) / (logStats?.total || 1)) * 100)}%` }}
                                             />
@@ -537,6 +548,7 @@ export default function AlertDetailModal({
                                                 const statusKey = getLogStatus(log);
                                                 const channelKey = getLogChannel(log);
                                                 const isDelivered = ['sent', 'delivered'].includes(statusKey);
+                                                const isPending = statusKey === 'pending';
                                                 return (
                                                     <div
                                                         key={log.log_id}
@@ -545,6 +557,8 @@ export default function AlertDetailModal({
                                                         <div className="flex items-center gap-2 min-w-0">
                                                             {isDelivered ? (
                                                                 <CheckCircle2 size={13} className="text-emerald-500 flex-shrink-0" />
+                                                            ) : isPending ? (
+                                                                <RefreshCw size={13} className="text-blue-500 animate-spin flex-shrink-0" />
                                                             ) : (
                                                                 <XCircle size={13} className="text-rose-500 flex-shrink-0" />
                                                             )}
@@ -559,9 +573,11 @@ export default function AlertDetailModal({
                                                             <span className={`px-2 py-0.5 text-[9px] font-black rounded-md border uppercase ${
                                                                 isDelivered
                                                                     ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-400/40'
-                                                                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-400/40'
+                                                                    : isPending
+                                                                        ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-400/40'
+                                                                        : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-400/40'
                                                             }`}>
-                                                                {statusKey || 'unknown'}
+                                                                {isPending ? 'sending' : (statusKey || 'unknown')}
                                                             </span>
                                                         </div>
                                                     </div>
