@@ -307,9 +307,9 @@ export default function CreateAlertForm({ onClose, onSent }) {
                 return sendAlert(payload);
             });
 
-            await Promise.all(promises);
+            const results = await Promise.all(promises);
             clearDraft();
-            onSent();
+            onSent(results);
             onClose();
         } catch (err) {
             setError(err.response?.data?.message || 'Failed to send alert(s).');

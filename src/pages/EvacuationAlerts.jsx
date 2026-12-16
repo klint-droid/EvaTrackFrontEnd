@@ -3,10 +3,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
     Bell, Plus, Eye, Trash2, Clock, RefreshCw,
     ChevronLeft, ChevronRight, MoreHorizontal,
-    Search, Filter, CheckCircle2, Play, XCircle
+    Search, Filter, CheckCircle2, Play, XCircle, AlertTriangle
 } from 'lucide-react';
 
-import { getAlerts } from '../api/alerts/getAlerts';
+import { getAlerts, getFailedAlerts, retryFailedAlert } from '../api/alerts/getAlerts';
 import { cancelAlert } from '../api/alerts/cancelAlert';
 import { getEvents } from '../api/events/getEvents';
 import { can } from '../utils/roles';
@@ -15,6 +15,7 @@ import AlertDetailModal from '../components/alerts/AlertDetailModal';
 import { useAlert } from '../context/AlertContext';
 import { Table, TableHeader, TableRow, TableHead, TableCell, RowMenu, StatusBadge } from '../ui/Table';
 import { TableLayout } from '../components/ui/TableLayout';
+import WorkspaceTabs from '../components/ui/WorkspaceTabs';
 import Pagination from '../components/ui/Pagination';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
@@ -25,6 +26,46 @@ import { parseAlertMessage } from '../utils/alertMessageParser';
 let alertsCache = null;
 let alertsCacheTime = 0;
 const CACHE_DURATION = 30000; // 30 seconds cache expiration
+
+const formatFriendlySmsError = (rawError) => {
+    const raw = String(rawError || '').trim();
+    const lower = raw.toLowerCase();
+    if (!raw) return 'SMS delivery failed. Please check the SMS gateway and try again.';
+    if (lower.includes('curl error 6') || lower.includes('could not resolve host')) {
+        return 'Unable to reach SMS gateway. Please check internet connection.';
+    }
+    if (lower.includes('curl error 7') || lower.includes('failed to connect') || lower.includes('connection refused')) {
+        return 'SMS gateway is unreachable. Make sure the SMS Gateway server is online.';
+    }
+    if (lower.includes('curl error 28') || lower.includes('timed out') || lower.includes('timeout')) {
+        return 'SMS gateway timed out. The server took too long to respond.';
+    }
+    if (lower.includes('http 401') || lower.includes('unauthorized')) {
+        return 'SMS gateway authentication failed. Please check gateway credentials.';
+    }
+    if (lower.includes('http 403') || lower.includes('forbidden')) {
+        return 'SMS gateway denied access. Please check gateway permissions.';
+    }
+    if (lower.includes('http 404')) {
+        return 'SMS gateway endpoint not found. Please verify gateway URL settings.';
+    }
+    if (lower.includes('http 429') || lower.includes('too many requests')) {
+        return 'SMS gateway rate limit reached. Please wait a moment and try again.';
+    }
+    if (/\bhttp 5\d\d\b/.test(lower)) {
+        return 'SMS gateway service is temporarily unavailable. Please retry shortly.';
+    }
+    return raw
+        .replace(/\s*\(see https?:\/\/[^)]+\)/gi, '')
+        .replace(/\s+for https?:\/\/\S+/gi, '')
+        .trim();
+};
+
+const getManualRetryCount = (alert) => {
+    if (typeof alert?.retry_count === 'number') return alert.retry_count;
+    if (typeof alert?.sms_delivery?.manual_retries === 'number') return alert.sms_delivery.manual_retries;
+    return 0;
+};
 
 const formatRecurrence = (alert) => {
     if (!alert.is_recurring) return '';
@@ -47,6 +88,11 @@ export default function EvacuationAlerts() {
     const queryClient = useQueryClient();
     const [alerts, setAlerts] = useState(alertsCache?.alerts || []);
     const [pagination, setPagination] = useState(alertsCache?.pagination || {});
+    const [activeTab, setActiveTab] = useState(alertsCache?.activeTab || 'all');
+    const [allTotal, setAllTotal] = useState(alertsCache?.allTotal ?? 0);
+    const [deliveredTotal, setDeliveredTotal] = useState(alertsCache?.deliveredTotal ?? 0);
+    const [failedTotal, setFailedTotal] = useState(alertsCache?.failedTotal ?? 0);
+    const [retryingId, setRetryingId] = useState(null);
     const [loading, setLoading] = useState(!alertsCache);
     const [createModal, setCreateModal] = useState(false);
     const [detailId, setDetailId] = useState(null);
@@ -62,19 +108,38 @@ export default function EvacuationAlerts() {
 
     const canCreate = can('alerts:create');
 
-    const fetchAlerts = async (page = 1, forceLoading = false) => {
+    const fetchAlerts = async (page = 1, forceLoading = false, tabOverride = activeTab) => {
         if (!alertsCache || forceLoading) {
             setLoading(true);
         }
         try {
-            const res = await getAlerts(page, selectedEvent || undefined);
+            const res = tabOverride === 'failed'
+                ? await getFailedAlerts(page, selectedEvent || undefined)
+                : tabOverride === 'delivered'
+                    ? await getAlerts(page, selectedEvent || undefined, 'delivered')
+                    : await getAlerts(page, selectedEvent || undefined);
             const alertsList = res.data || [];
+            const nextAllTotal = res.all_total ?? (tabOverride === 'all' ? (res.total ?? alertsList.length) : allTotal);
+            const nextDeliveredTotal = res.delivered_total ?? (tabOverride === 'delivered' ? (res.total ?? alertsList.length) : deliveredTotal);
+            const nextFailedTotal = res.failed_total ?? (
+                tabOverride === 'failed'
+                    ? (res.total ?? alertsList.length)
+                    : alertsList.filter(a => a.status === 'failed' || (a.failed_logs_count || 0) > 0).length
+            );
+
             setAlerts(alertsList);
             setPagination(res);
+            setAllTotal(nextAllTotal);
+            setDeliveredTotal(nextDeliveredTotal);
+            setFailedTotal(nextFailedTotal);
 
             alertsCache = {
                 alerts: alertsList,
                 pagination: res,
+                activeTab: tabOverride,
+                allTotal: nextAllTotal,
+                deliveredTotal: nextDeliveredTotal,
+                failedTotal: nextFailedTotal,
                 events: alertsCache?.events || events,
                 selectedEvent: selectedEvent || '',
             };
@@ -103,11 +168,51 @@ export default function EvacuationAlerts() {
         const now = Date.now();
         const isCacheExpired = !alertsCacheTime || (now - alertsCacheTime > CACHE_DURATION);
         const eventChanged = alertsCache && alertsCache.selectedEvent !== (selectedEvent || '');
+        const tabChanged = alertsCache && alertsCache.activeTab !== activeTab;
 
-        if (isCacheExpired || eventChanged || !alertsCache) {
-            fetchAlerts(1, !alertsCache || eventChanged);
+        if (isCacheExpired || eventChanged || tabChanged || !alertsCache) {
+            fetchAlerts(1, !alertsCache || eventChanged || tabChanged, activeTab);
         }
-    }, [selectedEvent]);
+    }, [selectedEvent, activeTab]);
+
+    const handleRetry = async (id) => {
+        if (retryingId) return;
+        setRetryingId(id);
+        try {
+            const res = await retryFailedAlert(id);
+            alertsCache = null;
+            queryClient.invalidateQueries({ queryKey: ['alertDetail', id] });
+            const retryNum = res.retry_count ?? res.sms_delivery?.manual_retries;
+            if (res.status === 'sent') {
+                showAlert(
+                    res.message || `Retry${retryNum ? ` #${retryNum}` : ''} succeeded! SMS alert delivered.`,
+                    'SMS Delivered',
+                    'success'
+                );
+            } else {
+                const reason = formatFriendlySmsError(res.sms_delivery?.last_error || res.message);
+                showAlert(
+                    res.message || `Retry${retryNum ? ` #${retryNum}` : ''} failed: ${reason}`,
+                    `Retry${retryNum ? ` #${retryNum}` : ''} Failed`,
+                    'danger'
+                );
+            }
+            fetchAlerts(pagination.current_page || 1, true, activeTab);
+        } catch (err) {
+            let errMsg = 'Unable to retry SMS alert right now. Please try again.';
+            if (err?.code === 'ECONNABORTED') {
+                errMsg = 'The retry request timed out while waiting for the SMS gateway. Please check the gateway and try again.';
+            } else if (!err?.response) {
+                errMsg = 'Cannot reach the EvaTrack server. Please check your network connection.';
+            } else if (err.response?.data?.message) {
+                errMsg = formatFriendlySmsError(err.response.data.message);
+            }
+            showAlert(errMsg, 'Retry Error', 'danger');
+            fetchAlerts(pagination.current_page || 1, true, activeTab);
+        } finally {
+            setRetryingId(null);
+        }
+    };
 
     const handleCancel = async (id) => {
         showConfirm(
@@ -168,19 +273,74 @@ export default function EvacuationAlerts() {
                     )}
                 </div>
 
+                {/* ── Workspace Tabs (All Dispatches | Delivered Alerts | Failed Alerts) ── */}
+                <WorkspaceTabs
+                    activeKey={activeTab}
+                    onChange={(tabKey) => {
+                        setActiveTab(tabKey);
+                        setDetailId(null);
+                    }}
+                    tabs={[
+                        {
+                            key: 'all',
+                            label: 'All Dispatches',
+                            icon: Bell,
+                            count: allTotal,
+                        },
+                        {
+                            key: 'delivered',
+                            label: 'Delivered Alerts',
+                            icon: CheckCircle2,
+                            count: deliveredTotal,
+                            badgeClassName: deliveredTotal > 0
+                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+                                : undefined,
+                        },
+                        {
+                            key: 'failed',
+                            label: 'Failed Alerts',
+                            icon: AlertTriangle,
+                            count: failedTotal,
+                            badgeClassName: failedTotal > 0
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+                                : undefined,
+                        },
+                    ]}
+                />
+
                 <TableLayout
-                    title="SMS & Push Alerts"
-                    badgeText={loading ? <span className="inline-block w-16 h-3 bg-blue-200/70 dark:bg-blue-800/60 rounded animate-pulse align-middle" /> : `${pagination.total || alerts.length} Dispatches`}
-                    subtitle="Broadcast emergency warnings, SMS notifications, and mobile push alerts"
-                    heightClass="h-[calc(100vh-13.75rem)] min-h-[380px]"
+                    title={
+                        activeTab === 'failed'
+                            ? 'Failed SMS & Broadcast Alerts'
+                            : activeTab === 'delivered'
+                                ? 'Delivered Alerts'
+                                : 'SMS & Push Alerts'
+                    }
+                    badgeText={
+                        loading
+                            ? <span className="inline-block w-16 h-3 bg-blue-200/70 dark:bg-blue-800/60 rounded animate-pulse align-middle" />
+                            : activeTab === 'failed'
+                                ? `${pagination.total ?? alerts.length} Failed`
+                                : activeTab === 'delivered'
+                                    ? `${pagination.total ?? alerts.length} Delivered`
+                                    : `${pagination.total || alerts.length} Dispatches`
+                    }
+                    subtitle={
+                        activeTab === 'failed'
+                            ? 'Alerts whose SMS delivery failed — inspect errors or trigger a manual retry from the actions menu'
+                            : activeTab === 'delivered'
+                                ? 'Emergency broadcasts successfully delivered with zero failed SMS recipients'
+                                : 'Broadcast emergency warnings, SMS notifications, and mobile push alerts'
+                    }
+                    heightClass="h-[calc(100vh-16.5rem)] min-h-[380px]"
                     pagination={
                         <Pagination
                             currentPage={pagination.current_page || 1}
                             totalPages={pagination.last_page || 1}
                             totalEntries={pagination.total || alerts.length}
                             perPage={pagination.per_page || 10}
-                            onPageChange={(page) => fetchAlerts(page)}
-                            onRefresh={() => fetchAlerts(pagination.current_page || 1, true)}
+                            onPageChange={(page) => fetchAlerts(page, true, activeTab)}
+                            onRefresh={() => fetchAlerts(pagination.current_page || 1, true, activeTab)}
                             isRefreshing={loading}
                             onCreate={canCreate ? () => { setDetailId(null); setCreateModal(true); } : undefined}
                             createLabel="Create Alert"
@@ -194,6 +354,7 @@ export default function EvacuationAlerts() {
                                 <TableHead>Target</TableHead>
                                 <TableHead className="text-center">Recipients</TableHead>
                                 <TableHead>Delivery Status</TableHead>
+                                <TableHead className="text-center">Retries</TableHead>
                                 <TableHead>Timestamp</TableHead>
                                 <TableHead className="w-16 text-right">Actions</TableHead>
                             </tr>
@@ -226,6 +387,9 @@ export default function EvacuationAlerts() {
                                                 <div className="w-16 h-3 bg-slate-200 dark:bg-slate-700/80 rounded" />
                                             </div>
                                         </TableCell>
+                                        <TableCell className="text-center">
+                                            <div className="w-7 h-5 bg-slate-100 dark:bg-slate-800 rounded-md mx-auto" />
+                                        </TableCell>
                                         <TableCell>
                                             <div className="w-28 h-3 bg-slate-100 dark:bg-slate-800 rounded" />
                                         </TableCell>
@@ -236,8 +400,12 @@ export default function EvacuationAlerts() {
                                 ))
                             ) : filteredAlerts.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan="6" className="py-24 text-center text-slate-400 text-xs font-bold uppercase tracking-wider">
-                                        No matching dispatches found.
+                                    <TableCell colSpan="7" className="py-24 text-center text-slate-400 text-xs font-bold uppercase tracking-wider">
+                                        {activeTab === 'failed'
+                                            ? 'No failed alerts found.'
+                                            : activeTab === 'delivered'
+                                                ? 'No delivered alerts found.'
+                                                : 'No matching dispatches found.'}
                                     </TableCell>
                                 </TableRow>
                             ) : filteredAlerts.map(alert => (
@@ -298,12 +466,38 @@ export default function EvacuationAlerts() {
                                     </TableCell>
                                     <TableCell>
                                         <div>
-                                            {alert.status === 'sent' && (
-                                                <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
-                                                    <CheckCircle2 size={14} />
-                                                    Delivered
-                                                </span>
-                                            )}
+                                            {alert.status === 'sent' && (() => {
+                                                const failedRecipients = alert.sms_delivery?.failed_count ?? alert.failed_logs_count ?? 0;
+                                                const sentRecipients = alert.sms_delivery?.sent_count ?? alert.sent_logs_count ?? 0;
+                                                const totalRecipients = (sentRecipients + failedRecipients) || alert.recipients_count || 0;
+                                                const friendlyErr = alert.sms_delivery?.last_error
+                                                    ? formatFriendlySmsError(alert.sms_delivery.last_error)
+                                                    : null;
+
+                                                if (failedRecipients > 0) {
+                                                    return (
+                                                        <div className="space-y-0.5" title={friendlyErr || undefined}>
+                                                            <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                                                                <AlertTriangle size={14} />
+                                                                Partially Delivered
+                                                            </span>
+                                                            <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                                                                {sentRecipients}/{totalRecipients} sent ·{' '}
+                                                                <span className="text-rose-600 dark:text-rose-400">
+                                                                    {failedRecipients} failed
+                                                                </span>
+                                                            </p>
+                                                        </div>
+                                                    );
+                                                }
+
+                                                return (
+                                                    <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
+                                                        <CheckCircle2 size={14} />
+                                                        Delivered
+                                                    </span>
+                                                );
+                                            })()}
                                             {alert.status === 'scheduled' && (
                                                 <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
                                                     <Clock size={14} />
@@ -316,12 +510,33 @@ export default function EvacuationAlerts() {
                                                     Sending...
                                                 </span>
                                             )}
-                                            {alert.status === 'failed' && (
-                                                <span className="flex items-center gap-1.5 text-xs font-semibold text-rose-600">
-                                                    <XCircle size={14} />
-                                                    Failed
-                                                </span>
-                                            )}
+                                            {alert.status === 'failed' && (() => {
+                                                const failedRecipients = alert.sms_delivery?.failed_count ?? alert.failed_logs_count ?? 0;
+                                                const friendlyErr = alert.sms_delivery?.last_error
+                                                    ? formatFriendlySmsError(alert.sms_delivery.last_error)
+                                                    : null;
+                                                return (
+                                                    <div className="space-y-0.5">
+                                                        <span className="flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                                                            <XCircle size={14} />
+                                                            Failed
+                                                            {failedRecipients > 0 && (
+                                                                <span className="text-[10px] font-bold text-rose-500/90 dark:text-rose-400/90">
+                                                                    ({failedRecipients} failed)
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                        {friendlyErr && (
+                                                            <p
+                                                                className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[230px]"
+                                                                title={friendlyErr}
+                                                            >
+                                                                {friendlyErr}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })()}
                                             {alert.status === 'completed' && (
                                                 <span className="flex items-center gap-1.5 text-xs font-semibold text-sky-600">
                                                     <CheckCircle2 size={14} />
@@ -355,6 +570,23 @@ export default function EvacuationAlerts() {
                                             )}
                                         </div>
                                     </TableCell>
+                                    <TableCell className="text-center">
+                                        {(() => {
+                                            const retryCount = getManualRetryCount(alert);
+                                            return (
+                                                <span
+                                                    title={`Manual retries clicked: ${retryCount}`}
+                                                    className={`inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 text-xs font-bold font-mono rounded-md border ${
+                                                        retryCount > 0
+                                                            ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
+                                                            : 'bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                                                    }`}
+                                                >
+                                                    {retryCount}
+                                                </span>
+                                            );
+                                        })()}
+                                    </TableCell>
                                     <TableCell className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                                         {alert.created_at
                                             ? new Date(alert.created_at).toLocaleString()
@@ -363,11 +595,17 @@ export default function EvacuationAlerts() {
                                     <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                                         <RowMenu
                                             onView={() => setDetailId(alert.notif_id)}
-                                            actions={
-                                                alert.is_recurring && alert.status === 'scheduled' && canCreate
-                                                    ? [{ label: "Stop Recurring Broadcast", danger: true, onClick: () => handleCancel(alert.notif_id) }]
-                                                    : []
-                                            }
+                                            actions={[
+                                                ...(canCreate && (alert.status === 'failed' || (alert.failed_logs_count || 0) > 0)
+                                                    ? [{
+                                                        label: String(retryingId) === String(alert.notif_id) ? 'Retrying SMS...' : 'Retry Failed SMS',
+                                                        onClick: () => handleRetry(alert.notif_id),
+                                                    }]
+                                                    : []),
+                                                ...(alert.is_recurring && alert.status === 'scheduled' && canCreate
+                                                    ? [{ label: 'Stop Recurring Broadcast', danger: true, onClick: () => handleCancel(alert.notif_id) }]
+                                                    : []),
+                                            ]}
                                             onDelete={canCreate ? () => handleCancel(alert.notif_id) : undefined}
                                         />
                                     </TableCell>
@@ -385,16 +623,32 @@ export default function EvacuationAlerts() {
                 onClose={() => setDetailId(null)}
                 canManage={canCreate}
                 onCancelRecurring={handleCancel}
+                onRetryFailed={handleRetry}
+                retrying={Boolean(retryingId && String(retryingId) === String(detailId))}
             />
 
             {/* Pop-up Form */}
             {createModal && (
                 <CreateAlertForm
                     onClose={() => setCreateModal(false)}
-                    onSent={() => {
+                    onSent={(results = []) => {
                         alertsCache = null;
-                        showAlert('Emergency broadcast alert dispatched successfully.', 'Alert Sent', 'success');
-                        fetchAlerts(1, true);
+                        const failedResults = Array.isArray(results)
+                            ? results.filter((r) => r?.status === 'failed')
+                            : [];
+                        if (failedResults.length > 0) {
+                            showAlert(
+                                failedResults[0]?.message ||
+                                    'SMS alert failed to send and has been moved to Failed Alerts.',
+                                'SMS Delivery Failed',
+                                'danger'
+                            );
+                            setActiveTab('failed');
+                            fetchAlerts(1, true, 'failed');
+                        } else {
+                            showAlert('Emergency broadcast alert dispatched successfully.', 'Alert Sent', 'success');
+                            fetchAlerts(1, true, activeTab);
+                        }
                     }}
                 />
             )}

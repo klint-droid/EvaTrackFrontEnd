@@ -47,11 +47,50 @@ const formatTimeAgo = (d) => {
     return `${Math.floor(diff / 86400)}d ago`;
 };
 
+const formatFriendlySmsError = (rawError) => {
+    const raw = String(rawError || '').trim();
+    const lower = raw.toLowerCase();
+    if (!raw) return 'SMS delivery failed. Please check the SMS gateway and try again.';
+    if (lower.includes('curl error 6') || lower.includes('could not resolve host')) {
+        return 'Unable to reach SMS gateway. Please check internet connection.';
+    }
+    if (lower.includes('curl error 7') || lower.includes('failed to connect') || lower.includes('connection refused')) {
+        return 'SMS gateway is unreachable. Make sure the SMS Gateway server is online.';
+    }
+    if (lower.includes('curl error 28') || lower.includes('timed out') || lower.includes('timeout')) {
+        return 'SMS gateway timed out. The server took too long to respond.';
+    }
+    if (lower.includes('http 401') || lower.includes('unauthorized')) {
+        return 'SMS gateway authentication failed. Please check gateway credentials.';
+    }
+    if (lower.includes('http 403') || lower.includes('forbidden')) {
+        return 'SMS gateway denied access. Please check gateway permissions.';
+    }
+    if (lower.includes('http 404')) {
+        return 'SMS gateway endpoint not found. Please verify gateway URL settings.';
+    }
+    if (lower.includes('http 429') || lower.includes('too many requests')) {
+        return 'SMS gateway rate limit reached. Please wait a moment and try again.';
+    }
+    if (/\bhttp 5\d\d\b/.test(lower)) {
+        return 'SMS gateway service is temporarily unavailable. Please retry shortly.';
+    }
+    return raw
+        .replace(/\s*\(see https?:\/\/[^)]+\)/gi, '')
+        .replace(/\s+for https?:\/\/\S+/gi, '')
+        .trim();
+};
+
 const statusConfig = {
     sent: {
         label: 'Delivered',
         color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-400/40',
         icon: CheckCircle2
+    },
+    partial: {
+        label: 'Partially Delivered',
+        color: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-400/40',
+        icon: AlertTriangle
     },
     scheduled: {
         label: 'Scheduled',
@@ -95,13 +134,25 @@ export default function AlertDetailModal({
     notifId,
     onClose,
     canManage = false,
-    onCancelRecurring
+    onCancelRecurring,
+    onRetryFailed,
+    retrying = false,
 }) {
     const { data: alert = null, isLoading: loading } = useQuery({
         queryKey: ['alertDetail', notifId],
         queryFn: () => getAlertDetail(notifId),
         enabled: Boolean(notifId),
         staleTime: 0,
+        refetchInterval: (query) => {
+            const d = query.state.data;
+            if (!d || !['sms', 'both'].includes(d.channel)) return false;
+            const hasInFlightSms = Array.isArray(d.logs) && d.logs.some((l) => {
+                const ch = typeof l.channel === 'object' ? l.channel?.channel_key : l.channel;
+                const st = typeof l.status === 'object' ? l.status?.status_key : l.status;
+                return ch === 'sms' && (st === 'sent' || st === 'pending');
+            });
+            return hasInFlightSms ? 5000 : false;
+        },
     });
 
     // Close on Escape key
@@ -117,15 +168,40 @@ export default function AlertDetailModal({
 
     if (!notifId) return null;
 
-    const st = statusConfig[alert?.status] || statusConfig.sent;
-    const StatusIcon = st.icon;
+    const getLogStatus = (log) => {
+        if (!log) return '';
+        return typeof log.status === 'object' ? (log.status?.status_key || '') : String(log.status || '');
+    };
+
+    const getLogChannel = (log) => {
+        if (!log) return '';
+        return typeof log.channel === 'object' ? (log.channel?.channel_key || '') : String(log.channel || '');
+    };
 
     // Delivery stats
     const logStats = alert?.logs ? {
-        sent: alert.logs.filter(l => l.status === 'sent').length,
-        failed: alert.logs.filter(l => l.status !== 'sent').length,
+        sent: alert.logs.filter(l => ['sent', 'delivered'].includes(getLogStatus(l))).length,
+        failed: alert.logs.filter(l => !['sent', 'delivered'].includes(getLogStatus(l))).length,
         total: alert.logs.length,
     } : null;
+
+    const smsDelivery = alert?.sms_delivery || null;
+    const isPartiallyDelivered = Boolean(
+        alert?.status === 'sent' &&
+        ((smsDelivery?.failed_count || 0) > 0 || (logStats?.failed || 0) > 0)
+    );
+    const st = isPartiallyDelivered
+        ? statusConfig.partial
+        : (statusConfig[alert?.status] || statusConfig.sent);
+    const StatusIcon = st.icon;
+    const manualRetryCount = typeof alert?.retry_count === 'number'
+        ? alert.retry_count
+        : (typeof smsDelivery?.manual_retries === 'number' ? smsDelivery.manual_retries : 0);
+    const hasSmsFailure = Boolean(
+        alert?.status === 'failed' ||
+        (smsDelivery?.failed_count || 0) > 0 ||
+        (logStats?.failed || 0) > 0
+    );
 
     const { mainMessage: cleanMessage, centerStatuses } = parseAlertMessage(alert?.message || '');
 
@@ -274,6 +350,50 @@ export default function AlertDetailModal({
                                     </Field>
                                 </div>
 
+                                {/* Failed SMS Delivery Callout & Retry Action */}
+                                {hasSmsFailure && (
+                                    <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/90 dark:bg-rose-950/30 p-3.5 space-y-2.5">
+                                        <div className="flex items-start gap-2.5">
+                                            <XCircle size={16} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                                            <div className="min-w-0 flex-1 space-y-1">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <p className="text-xs font-extrabold text-rose-700 dark:text-rose-300">
+                                                        SMS Delivery Failed
+                                                    </p>
+                                                    <span className="px-2 py-0.5 text-[10px] font-bold font-mono rounded-md bg-white/80 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60">
+                                                        Retries: {manualRetryCount}
+                                                    </span>
+                                                </div>
+                                                {(smsDelivery?.failed_count || logStats?.failed) ? (
+                                                    <p className="text-[11px] font-medium text-rose-700/90 dark:text-rose-300/90 leading-snug">
+                                                        Failed to deliver SMS to{' '}
+                                                        <span className="font-bold">
+                                                            {smsDelivery?.failed_count || logStats?.failed}
+                                                        </span>{' '}
+                                                        recipient{(smsDelivery?.failed_count || logStats?.failed) === 1 ? '' : 's'}.
+                                                    </p>
+                                                ) : null}
+                                                {smsDelivery?.last_error && (
+                                                    <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-200 bg-white/80 dark:bg-rose-950/50 border border-rose-200/70 dark:border-rose-900/60 rounded-md px-2.5 py-1.5 leading-snug">
+                                                        {formatFriendlySmsError(smsDelivery.last_error)}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+                                        {canManage && onRetryFailed && (
+                                            <button
+                                                type="button"
+                                                disabled={retrying}
+                                                onClick={() => onRetryFailed(alert.notif_id)}
+                                                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition-colors disabled:opacity-60 cursor-pointer"
+                                            >
+                                                <RefreshCw size={12} className={retrying ? 'animate-spin' : ''} />
+                                                <span>{retrying ? 'Retrying SMS...' : 'Retry SMS Delivery'}</span>
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
+
                                 {/* Divider */}
                                 <div className="border-t border-slate-100 dark:border-[#1e2a3d]" />
 
@@ -413,35 +533,40 @@ export default function AlertDetailModal({
 
                                         {/* Household Log Rows */}
                                         <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                                            {alert.logs.map(log => (
-                                                <div
-                                                    key={log.log_id}
-                                                    className="flex items-center justify-between bg-slate-50 dark:bg-[#141b29] border border-slate-200/70 dark:border-[#1e2a3d] rounded-xl px-3 py-2 transition-colors"
-                                                >
-                                                    <div className="flex items-center gap-2 min-w-0">
-                                                        {log.status === 'sent' ? (
-                                                            <CheckCircle2 size={13} className="text-emerald-500 flex-shrink-0" />
-                                                        ) : (
-                                                            <XCircle size={13} className="text-rose-500 flex-shrink-0" />
-                                                        )}
-                                                        <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-200 truncate">
-                                                            {log.household_id || 'Household'}
-                                                        </span>
+                                            {alert.logs.map(log => {
+                                                const statusKey = getLogStatus(log);
+                                                const channelKey = getLogChannel(log);
+                                                const isDelivered = ['sent', 'delivered'].includes(statusKey);
+                                                return (
+                                                    <div
+                                                        key={log.log_id}
+                                                        className="flex items-center justify-between bg-slate-50 dark:bg-[#141b29] border border-slate-200/70 dark:border-[#1e2a3d] rounded-xl px-3 py-2 transition-colors"
+                                                    >
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            {isDelivered ? (
+                                                                <CheckCircle2 size={13} className="text-emerald-500 flex-shrink-0" />
+                                                            ) : (
+                                                                <XCircle size={13} className="text-rose-500 flex-shrink-0" />
+                                                            )}
+                                                            <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-200 truncate">
+                                                                {log.household_id || 'Household'}
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex items-center gap-2 flex-shrink-0">
+                                                            <span className="text-[9px] font-black uppercase text-slate-400">
+                                                                {channelKey}
+                                                            </span>
+                                                            <span className={`px-2 py-0.5 text-[9px] font-black rounded-md border uppercase ${
+                                                                isDelivered
+                                                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-400/40'
+                                                                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-400/40'
+                                                            }`}>
+                                                                {statusKey || 'unknown'}
+                                                            </span>
+                                                        </div>
                                                     </div>
-                                                    <div className="flex items-center gap-2 flex-shrink-0">
-                                                        <span className="text-[9px] font-black uppercase text-slate-400">
-                                                            {log.channel}
-                                                        </span>
-                                                        <span className={`px-2 py-0.5 text-[9px] font-black rounded-md border uppercase ${
-                                                            log.status === 'sent'
-                                                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-400/40'
-                                                                : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-400/40'
-                                                        }`}>
-                                                            {log.status}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
                                     </div>
                                 )}

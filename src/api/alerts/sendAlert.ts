@@ -15,14 +15,30 @@ export interface SendAlertPayload {
     recurrence_interval_minutes?: number | null;
 }
 
+export interface SmsDeliveryMeta {
+    attempts?: number;
+    retries?: number;
+    max_retries?: number;
+    manual_retries?: number;
+    sent_count?: number;
+    failed_count?: number;
+    last_error?: string | null;
+    failed_at?: string | null;
+    retried_at?: string | null;
+}
+
 export interface SendAlertResponse {
     message: string;
-    notif_id: number;
+    notif_id: number | string;
     status: 'sent' | 'failed' | 'scheduled' | 'pending' | 'cancelled';
+    retry_count?: number;
     recipient_count: number;
+    sms_delivery?: SmsDeliveryMeta | null;
 }
 
 export const sendAlert = async (data: SendAlertPayload): Promise<SendAlertResponse> => {
-    const res = await API.post<SendAlertResponse>('/api/notifications', data);
+    const res = await API.post<SendAlertResponse>('/api/notifications', data, {
+        timeout: 45000,
+    });
     return res.data;
 };

@@ -39,9 +39,11 @@ export default function WorkspaceTabs({ tabs = [], activeKey, onChange, classNam
             {tab.count !== undefined && tab.count !== null && (
               <span
                 className={`ml-0.5 rounded px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
-                  isActive
-                    ? "bg-blue-50 text-blue-600 dark:bg-[#1C2B41] dark:text-[#579DFF]"
-                    : "bg-slate-100 text-slate-500 dark:bg-[#282E33] dark:text-[#9FADBC]"
+                  tab.badgeClassName
+                    ? tab.badgeClassName
+                    : isActive
+                      ? "bg-blue-50 text-blue-600 dark:bg-[#1C2B41] dark:text-[#579DFF]"
+                      : "bg-slate-100 text-slate-500 dark:bg-[#282E33] dark:text-[#9FADBC]"
                 }`}
               >
                 {tab.count}
